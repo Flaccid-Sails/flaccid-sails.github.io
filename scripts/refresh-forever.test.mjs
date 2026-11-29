@@ -67,7 +67,7 @@ test('separate refreshes preserve each character’s best gear through swaps, re
     const character = { id: 11, name: 'Ai', surname: 'Smash', level: 60, guild: { id: 42 } };
     const item = (slot, id, level) => ({ slot: { type: slot }, item: { id }, level });
     let gear = [item('HEAD', 1, 60), item('CHEST', 2, 40)];
-    let reported = { average_item_level: 50 };
+    let reported = { average_item_level: 58, equipped_item_level: 55 };
     let detailRequests = 0;
     const run = async (elapsed = day) => {
         now += elapsed;
@@ -89,6 +89,13 @@ test('separate refreshes preserve each character’s best gear through swaps, re
     // A saved profile from before history existed contains only the last equipped pieces.
     assert.equal((await run()).profile.bestGear, undefined);
     reported = {};
+    gear = [item('HEAD', 3, 40), item('CHEST', 4, 54)];
+    // The gear alone gives 57. The last displayed Blizzard average was 58.
+    const missing = await run();
+    assert.equal(missing.player.itemLevel, -1);
+    assert.equal(missing.player.equippedItemLevel, -1);
+    assert.equal(missing.player.estimatedEquippedItemLevel, 58);
+    assert.equal((await run()).profile.bestGear.maximum, 58);
     gear = [item('HEAD', 3, 40), item('CHEST', 4, 60)];
     const upgraded = await run();
     assert.equal(upgraded.player.estimatedEquippedItemLevel, 60);
@@ -96,7 +103,7 @@ test('separate refreshes preserve each character’s best gear through swaps, re
     assert.equal(upgraded.profile.bestGear.slots.HEAD.id, 1);
     assert.deepEqual(upgraded.profile.equipment.map(i => i.id), [3, 4]);
     assert.equal((await run(1000)).hash, upgraded.hash);
-    assert.equal(detailRequests, 2);
+    assert.equal(detailRequests, 4);
 
     character.surname = 'Renamed';
     gear = [item('HEAD', 3, 40)];

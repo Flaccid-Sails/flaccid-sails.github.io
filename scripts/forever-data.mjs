@@ -197,6 +197,12 @@ async function refreshCharacter(rosterPlayer, rosterCharacter, saved, optional, 
         // Seed older profiles from their last outfit before merging today's gear.
         let history = saved?.bestGear ?? recordEquipment(undefined, saved?.equipment);
         if (profile.equipment !== saved?.equipment) history = recordEquipment(history, profile.equipment);
+        if (!reported && history?.maximum !== undefined) {
+            // Changing to a gear estimate must preserve the level already seen on the roster.
+            const lastShown = [rosterPlayer.itemLevel, rosterPlayer.equippedItemLevel, rosterPlayer.estimatedEquippedItemLevel]
+                .find(level => Number.isFinite(level) && level >= 0);
+            if (lastShown > history.maximum) history = { ...history, maximum: lastShown };
+        }
         if (history) profile.bestGear = history;
         if (!reported && history?.maximum === undefined) {
             player.itemLevel = rosterPlayer.itemLevel;
