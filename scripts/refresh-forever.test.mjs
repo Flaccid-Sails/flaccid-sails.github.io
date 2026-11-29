@@ -58,6 +58,63 @@ test('CI collects from injected credentials without an env file and persists onl
     }
 });
 
+test('separate refreshes preserve each character’s best gear through swaps, renames and missing API levels', async t => {
+    const directory = await fixture(t);
+    const output = join(directory, 'site/public/data');
+    const day = 86_400_000;
+    let now = Date.UTC(2026, 10, 1);
+    t.mock.timers.enable({ apis: ['Date'], now });
+    const character = { id: 11, name: 'Ai', surname: 'Smash', level: 60, guild: { id: 42 } };
+    const item = (slot, id, level) => ({ slot: { type: slot }, item: { id }, level });
+    let gear = [item('HEAD', 1, 60), item('CHEST', 2, 40)];
+    let reported = { average_item_level: 50 };
+    let detailRequests = 0;
+    const run = async (elapsed = day) => {
+        now += elapsed;
+        t.mock.timers.setTime(now);
+        const snapshot = await refreshForever({ args, environment, directory, clientFactory: () => ({ async get(url) {
+            if (url.endsWith('/roster')) return { guild: character.guild, members: [{ character, rank: 1 }] };
+            if (url.endsWith('/equipment')) return { equipped_items: gear };
+            if (url.endsWith('/statistics')) return { health: 100 };
+            if (url === '/profile/wow/character/ai-' + character.surname.toLowerCase()) {
+                detailRequests++;
+                return { ...character, ...reported };
+            }
+            throw new BlizzardError(404);
+        } }) });
+        const index = JSON.parse(await readFile(join(output, snapshot.characterIndexFile)));
+        const profile = JSON.parse(await readFile(join(output, index['PvE/Ai ' + character.surname])));
+        return { player: snapshot.players[0], profile, hash: snapshot.contentHash };
+    };
+    // A saved profile from before history existed contains only the last equipped pieces.
+    assert.equal((await run()).profile.bestGear, undefined);
+    reported = {};
+    gear = [item('HEAD', 3, 40), item('CHEST', 4, 60)];
+    const upgraded = await run();
+    assert.equal(upgraded.player.estimatedEquippedItemLevel, 60);
+    assert.equal(upgraded.player.itemLevel, -1);
+    assert.equal(upgraded.profile.bestGear.slots.HEAD.id, 1);
+    assert.deepEqual(upgraded.profile.equipment.map(i => i.id), [3, 4]);
+    assert.equal((await run(1000)).hash, upgraded.hash);
+    assert.equal(detailRequests, 2);
+
+    character.surname = 'Renamed';
+    gear = [item('HEAD', 3, 40)];
+    assert.equal((await run()).player.estimatedEquippedItemLevel, 60);
+    gear = [];
+    assert.equal((await run()).player.estimatedEquippedItemLevel, 60);
+    reported = { equipped_item_level: 42 };
+    const official = await run();
+    assert.equal(official.player.equippedItemLevel, 42);
+    assert.equal(official.player.estimatedEquippedItemLevel, undefined);
+    reported = {};
+    assert.equal((await run()).player.estimatedEquippedItemLevel, 60);
+
+    character.id = 12;
+    gear = [item('HEAD', 3, 40)];
+    assert.equal((await run()).player.estimatedEquippedItemLevel, 40);
+});
+
 test('separate refreshes share one week of Wowhead results across characters, including missing items', async t => {
     const directory = await fixture(t);
     const start = Date.UTC(2026, 10, 1);

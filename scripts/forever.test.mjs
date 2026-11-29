@@ -7,7 +7,8 @@ import { spawnSync } from 'node:child_process';
 import { createBlizzardClient, BlizzardError } from './blizzard-client.mjs';
 import { characterRender, characterTalents, collectForever, mapPlayer, mapEquipment, mapStatistics } from './forever-data.mjs';
 import { publishForever } from './refresh-forever.mjs';
-import { createCatalogItemLookup, estimateEquippedItemLevel } from './item-levels.mjs';
+import { createCatalogItemLookup } from './item-levels.mjs';
+import { recordEquipment } from './gear-history.mjs';
 import { openWowheadCache } from './wowhead-cache.mjs';
 
 const configuration = { region: 'eu', ruleset: 'PvE', guildId: 42, guildSlug: 'test-guild', guildName: 'Test Guild' };
@@ -318,12 +319,13 @@ test('an incomplete or unavailable item catalog still publishes the character eq
 });
 
 test('equipped estimates count combat slots and require a known level for every equipped combat item', () => {
-    const helm = { slot: 'HEAD', itemLevel: 50 };
-    const weapon = { slot: 'MAIN_HAND', inventoryType: 'Two-Hand', itemLevel: 60 };
-    const relic = { slot: 'RELIC', itemLevel: 55 };
+    const estimateEquippedItemLevel = gear => recordEquipment(undefined, gear)?.maximum;
+    const helm = { id: 1, slot: 'HEAD', itemLevel: 50 };
+    const weapon = { id: 2, slot: 'MAIN_HAND', inventoryType: 'Two-Hand', itemLevel: 60 };
+    const relic = { id: 3, slot: 'RELIC', itemLevel: 55 };
     const cosmetic = ['SHIRT', 'TABARD', 'AMMO'].map(slot => ({ slot, itemLevel: -1 }));
     assert.equal(estimateEquippedItemLevel([helm, weapon, relic, ...cosmetic]), 56);
-    assert.equal(estimateEquippedItemLevel([helm, weapon, { slot: 'OFF_HAND', itemLevel: 43 }]), 51);
+    assert.equal(estimateEquippedItemLevel([helm, weapon, { id: 4, slot: 'OFF_HAND', itemLevel: 43 }]), 51);
     assert.equal(estimateEquippedItemLevel([helm, { slot: 'RANGED', itemLevel: -1 }]), undefined);
     assert.equal(estimateEquippedItemLevel(cosmetic), undefined);
     assert.equal(estimateEquippedItemLevel(undefined), undefined);
@@ -333,11 +335,15 @@ test('publication recalculates the roster estimate from cached gear and clears i
     const output = await mkdtemp(join(tmpdir(), 'forever-equipped-level-'));
     t.after(() => rm(output, { recursive: true, force: true }));
     const player = { ...mapPlayer(summary), estimatedEquippedItemLevel: 30 };
-    const gear = [{ slot: 'HEAD', itemLevel: 52, itemLevelSource: 'wowhead' },
-        { slot: 'CHEST', itemLevel: 55, itemLevelSource: 'blizzard-catalog' }];
+    const gear = [{ id: 1, slot: 'HEAD', itemLevel: 52, itemLevelSource: 'wowhead' },
+        { id: 2, slot: 'CHEST', itemLevel: 55, itemLevelSource: 'blizzard-catalog' }];
     const data = { players: [player], profiles: { 'PvE/First Last': { equipment: gear } } };
     const published = async () => (await publishForever(data, {}, output)).players[0];
     assert.equal((await published()).estimatedEquippedItemLevel, 53);
+    const snapshot = JSON.parse(await readFile(join(output, 'snapshot.json')));
+    const index = JSON.parse(await readFile(join(output, snapshot.characterIndexFile)));
+    const saved = JSON.parse(await readFile(join(output, index['PvE/First Last'])));
+    assert.deepEqual(saved.bestGear.slots.HEAD, { id: 1, itemLevel: 52 });
     gear[0].itemLevel = -1;
     assert.equal((await published()).estimatedEquippedItemLevel, undefined);
     gear[0].itemLevel = 56;
@@ -346,6 +352,62 @@ test('publication recalculates the roster estimate from cached gear and clears i
     player.equippedItemLevel = -1;
     player.itemLevel = 60;
     assert.equal((await published()).estimatedEquippedItemLevel, undefined);
+});
+
+test('an unavailable gear fallback preserves the last API level until a fresh level is available', async () => {
+    const oldPlayer = { ...mapPlayer(summary), itemLevel: 52 };
+    const previous = { mode: 'live', guild: { id: 42, region: 'eu', ruleset: 'PvE' },
+        players: [oldPlayer], parameters: { lastUpdate: 1 } };
+    const routes = { '/data/wow/guild/test-guild/roster': roster, '/profile/wow/character/first-last': summary };
+    const result = await collectForever({ client: mockClient(routes), configuration, policy, previous });
+    assert.equal(result.players[0].itemLevel, 52);
+    const member = { ...summary, equipped_item_level: 41 };
+    routes['/data/wow/guild/test-guild/roster'] = { ...roster, members: [{ character: member, rank: 1 }] };
+    const fromRoster = await collectForever({ client: mockClient(routes), configuration, policy: { ...policy, maxCharactersPerRun: 0 }, previous });
+    assert.equal(fromRoster.players[0].itemLevel, -1);
+    assert.equal(fromRoster.players[0].equippedItemLevel, 41);
+});
+
+test('swapping rings and trinkets does not duplicate a piece, and two observed copies can count', () => {
+    const ring = (position, id, itemLevel) => ({ slot: 'FINGER_' + position, id, itemLevel });
+    const trinket = (position, id, itemLevel) => ({ slot: 'TRINKET_' + position, id, itemLevel });
+    let history = recordEquipment(undefined, [ring(1, 1, 60), ring(2, 2, 40), trinket(1, 3, 55)]);
+    history = recordEquipment(history, [ring(2, 1, 60), trinket(2, 3, 55)]);
+    assert.equal(history.maximum, 51);
+    history = recordEquipment(history, [ring(1, 4, 56), trinket(2, 5, 55)]);
+    assert.equal(history.maximum, 56);
+    assert.deepEqual(history.FINGER.map(i => i.id), [1, 4]);
+    history = recordEquipment(history, [ring(1, 1, 60), ring(2, 1, 60)]);
+    assert.equal(history.maximum, 57);
+    assert.deepEqual(history.FINGER.map(i => i.id), [1, 1]);
+});
+
+test('weapon history compares a two-hander with the best compatible main and off hand', () => {
+    const main = (id, itemLevel, inventoryType = 'One-Hand') => ({ slot: 'MAIN_HAND', id, itemLevel, inventoryType });
+    const off = (id, itemLevel) => ({ slot: 'OFF_HAND', id, itemLevel });
+    let history = recordEquipment(undefined, [main(1, 58, 'Two-Hand')]);
+    history = recordEquipment(history, [main(2, 40), off(3, 70)]);
+    assert.equal(history.maximum, 58);
+    history = recordEquipment(history, [main(3, 70), off(4, 48)]);
+    assert.equal(history.maximum, 59);
+    history = recordEquipment(history, [main(5, 60)]);
+    assert.equal(history.maximum, 65);
+    history = recordEquipment(history, [main(3, 70), off(3, 70)]);
+    assert.equal(history.maximum, 70);
+});
+
+test('unresolved gear preserves upgrades and the previous maximum until all observed slots can be filled', () => {
+    const head = { slot: 'HEAD', id: 1, itemLevel: 60 };
+    const neck = { slot: 'NECK', id: 2, itemLevel: -1 };
+    let history = recordEquipment(undefined, [head, neck]);
+    assert.equal(history.maximum, undefined);
+    history = recordEquipment(history, [head]);
+    assert.equal(history.maximum, undefined);
+    history = recordEquipment(history, [{ ...neck, itemLevel: 50 }]);
+    assert.equal(history.maximum, 55);
+    history = recordEquipment(history, [{ slot: 'FEET', id: 3, itemLevel: 7 }, { ...head, itemLevel: -1 }]);
+    assert.equal(history.maximum, 55);
+    assert.deepEqual(recordEquipment(history, []), history);
 });
 
 test('the default public fallback reads Forever base levels by ID and ignores required levels', async () => {

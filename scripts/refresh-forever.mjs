@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { BlizzardError, createBlizzardClient } from './blizzard-client.mjs';
 import { collectForever, sameGuild } from './forever-data.mjs';
 import { guildContentHash } from './deployment-plan.mjs';
-import { estimateEquippedItemLevel } from './item-levels.mjs';
+import { recordEquipment } from './gear-history.mjs';
 import { openWowheadCache } from './wowhead-cache.mjs';
 
 // Use only fixed local messages here. These errors are shown in Actions logs.
@@ -33,19 +33,26 @@ export async function publishForever(data, catalog, output) {
         await writeFile(resolve(output, filename), contents);
         return filename;
     }
-    const characterIndex = {};
-    for (const [key, profile] of Object.entries(data.profiles)) characterIndex[key] = await dataset('characters', profile);
+    const profiles = { ...data.profiles };
     const players = data.players.map(player => {
-        const profile = data.profiles[`${player.realm}/${player.name}`];
+        const key = `${player.realm}/${player.name}`;
+        const profile = profiles[key];
+        const reported = player.itemLevel >= 0 || player.equippedItemLevel >= 0;
+        if (profile && !reported && !profile.bestGear) {
+            // A cached legacy profile may not have been due for collection yet.
+            const bestGear = recordEquipment(undefined, profile.equipment);
+            if (bestGear) profiles[key] = { ...profile, bestGear };
+        }
         return {
             ...versionCharacterImages(player, profile),
-            estimatedEquippedItemLevel: player.itemLevel >= 0 || player.equippedItemLevel >= 0
-                ? undefined : estimateEquippedItemLevel(profile?.equipment),
+            estimatedEquippedItemLevel: reported ? undefined : profiles[key]?.bestGear?.maximum,
         };
     });
+    const characterIndex = {};
+    for (const [key, profile] of Object.entries(profiles)) characterIndex[key] = await dataset('characters', profile);
     const snapshot = {
         schemaVersion: 2, mode: 'live', generatedAt: new Date().toISOString(),
-        contentHash: guildContentHash({ ...data, players }, catalog),
+        contentHash: guildContentHash({ ...data, players, profiles }, catalog),
         guild: data.guild, players, parameters: data.parameters, sources: data.sources,
         logs: {}, zones: [],
         characterIndexFile: await dataset('indexes', characterIndex),

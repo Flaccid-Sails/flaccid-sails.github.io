@@ -20,8 +20,6 @@ npm run build
 npm run preview
 ```
 
-The roster uses Blizzard’s average item level when available, followed by its equipped item level. If both are missing and every equipped combat item has a known level, the roster shows “Est. item level”. This is the average of equipped combat gear, rounded down. A two-handed weapon counts for both hands when the off hand is empty. Shirts, tabards and ammunition are excluded.
-
 ## Talent updates
 
 Source: [Talents Forever](https://talentsforever.com/), [public JSON](https://talentsforever.com/data.json), by Chris Baldwin. Game text and artwork belong to Blizzard Entertainment.

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { BlizzardError } from './blizzard-client.mjs';
 import { createCatalogItemLookup } from './item-levels.mjs';
+import { recordEquipment } from './gear-history.mjs';
 import { planCharacterRefresh } from './collection-policy.mjs';
 
 const number = (value, fallback = 0) => {
@@ -29,13 +30,16 @@ export function mapPlayer(character, { rank = -1, ruleset = 'PvE', previous = {}
     const name = characterName(character);
     const characterClass = character.character_class?.name ?? character.playable_class?.name ??
         classNames[character.playable_class?.id ?? character.character_class?.id] ?? previous.class ?? 'Unknown';
+    const itemLevel = number(character.average_item_level, -1);
+    const equippedItemLevel = number(character.equipped_item_level, -1);
+    const reported = itemLevel >= 0 || equippedItemLevel >= 0;
     if (!name || !Number.isInteger(character.id)) throw new Error('Blizzard returned an invalid roster character.');
     return {
         ...previous,
         id: character.id, slug: characterSlug(character), name, realm: ruleset, class: characterClass,
         level: number(character.level), rank,
-        equippedItemLevel: number(character.equipped_item_level, previous.equippedItemLevel ?? -1),
-        itemLevel: number(character.average_item_level, previous.itemLevel ?? -1),
+        equippedItemLevel: reported ? equippedItemLevel : previous.equippedItemLevel ?? -1,
+        itemLevel: reported ? itemLevel : previous.itemLevel ?? -1,
         achievementPoints: number(character.achievement_points),
         lastLogin: number(character.last_login_timestamp, previous.lastLogin ?? -1),
         image: classIcons[characterClass] ? `icons/${classIcons[characterClass]}.webp` : '',
@@ -146,13 +150,16 @@ export function sameGuild(snapshot, configuration) {
         snapshot.guild.region === configuration.region && snapshot.guild.ruleset === configuration.ruleset;
 }
 
-async function refreshCharacter(rosterPlayer, characterProfiles, optional, lookupItemLevel, configuration, now) {
+async function refreshCharacter(rosterPlayer, rosterCharacter, saved, optional, lookupItemLevel, configuration, now) {
     const characterPath = `/profile/wow/character/${encodeURIComponent(rosterPlayer.slug)}`;
     const summary = await optional(characterPath);
     if (!summary || summary.id !== rosterPlayer.id || summary.guild?.id !== configuration.guildId) return;
     const player = mapPlayer(summary, { rank: rosterPlayer.rank, ruleset: configuration.ruleset, previous: rosterPlayer });
+    // A successful summary can stop reporting a level. Only this run's API values
+    // outrank the gear history. An unavailable summary still leaves the saved player intact.
+    player.itemLevel = number(summary.average_item_level, number(rosterCharacter?.average_item_level, -1));
+    player.equippedItemLevel = number(summary.equipped_item_level, number(rosterCharacter?.equipped_item_level, -1));
     const key = `${player.realm}/${player.name}`;
-    const saved = characterProfiles[key];
     const talentBuilds = characterTalents(await optional(summary.specializations?.href ?? `${characterPath}/specializations`), player.id);
     const characterMedia = await optional(summary.media?.href ?? `${characterPath}/character-media`);
     player.characterRender = characterRender(characterMedia, player.id, summary.race?.id);
@@ -185,6 +192,17 @@ async function refreshCharacter(rosterPlayer, characterProfiles, optional, looku
         profile.statistics = mapStatistics(statistics);
         player.equipmentAvailable = true;
     }
+    const reported = player.itemLevel >= 0 || player.equippedItemLevel >= 0;
+    if (!reported || saved?.bestGear) {
+        // Seed older profiles from their last outfit before merging today's gear.
+        let history = saved?.bestGear ?? recordEquipment(undefined, saved?.equipment);
+        if (profile.equipment !== saved?.equipment) history = recordEquipment(history, profile.equipment);
+        if (history) profile.bestGear = history;
+        if (!reported && history?.maximum === undefined) {
+            player.itemLevel = rosterPlayer.itemLevel;
+            player.equippedItemLevel = rosterPlayer.equippedItemLevel;
+        }
+    }
     return { key, player, profile };
 }
 
@@ -206,13 +224,16 @@ export async function collectForever({ client, configuration, policy, previous, 
     const hasSavedRoster = matchingPrevious && previous.parameters.lastUpdate > 0;
     const previousPlayers = hasSavedRoster ? previous.players : [];
     const oldById = new Map(previousPlayers.map(player => [player.id, player]));
+    const rosterById = new Map(roster?.members.map(({ character }) => [character.id, character]));
     const players = roster ? roster.members.map(member => mapPlayer(member.character, {
         rank: member.rank, ruleset: configuration.ruleset, previous: oldById.get(member.character.id),
     })) : previousPlayers;
     const characterProfiles = {};
     for (const player of players) {
         const key = `${player.realm}/${player.name}`;
-        if (matchingPrevious && profiles[key]) characterProfiles[key] = profiles[key];
+        const previousPlayer = oldById.get(player.id);
+        const saved = previousPlayer && profiles[`${previousPlayer.realm}/${previousPlayer.name}`];
+        if (saved) characterProfiles[key] = saved;
         player.equipmentAvailable = Boolean(characterProfiles[key]?.equipment && characterProfiles[key]?.statistics);
         player.talentsAvailable = Boolean(characterProfiles[key]?.talentBuilds?.length);
     }
@@ -226,8 +247,11 @@ export async function collectForever({ client, configuration, policy, previous, 
     const refreshCandidates = planCharacterRefresh(players, cache, policy, now);
     for (const player of refreshCandidates) {
         try {
-            const refreshed = await refreshCharacter(player, characterProfiles, optional, lookupItemLevel, configuration, now);
+            const key = `${player.realm}/${player.name}`;
+            const refreshed = await refreshCharacter(player, rosterById.get(player.id), characterProfiles[key],
+                optional, lookupItemLevel, configuration, now);
             if (refreshed) {
+                if (key !== refreshed.key) delete characterProfiles[key];
                 Object.assign(player, refreshed.player);
                 characterProfiles[refreshed.key] = refreshed.profile;
             }
