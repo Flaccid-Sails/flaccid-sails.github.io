@@ -14,6 +14,8 @@ export interface PlayerApiDTO {
     equippedItemLevel: number;
     estimatedEquippedItemLevel?: number;
     itemLevel: number;
+    gearScore?: number;
+    equippedGearScore?: number;
     class: string;
     rank: number;
     achievementPoints: number;

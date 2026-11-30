@@ -302,18 +302,13 @@ function sortLog(a: PlayerDTO, b: PlayerDTO): number {
     return getScore(b) - getScore(a);
 }
 
-export function getItemLevel(player: PlayerApiDTO): number {
-    return [player.itemLevel, player.equippedItemLevel, player.estimatedEquippedItemLevel]
-        .find(level => typeof level === 'number' && Number.isFinite(level) && level >= 0) ?? -1;
-}
-
 export const sortComparers: Record<string, (a: PlayerDTO, b: PlayerDTO, order: 'ASC' | 'DESC') => number> = {
     'LOG': (a, b, order) => {
         const result = sortLog(a, b);
         return order === 'ASC' ? -result : result;
     },
-    'ITEM LEVEL': (a, b, order) => {
-        const result = b.level - a.level || getItemLevel(b) - getItemLevel(a);
+    'GEARSCORE': (a, b, order) => {
+        const result = b.level - a.level || (b.gearScore ?? -1) - (a.gearScore ?? -1);
         return order === 'ASC' ? -result : result;
     },
     'LOGGED IN': (a, b, order) => {

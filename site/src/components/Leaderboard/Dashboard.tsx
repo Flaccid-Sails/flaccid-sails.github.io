@@ -5,7 +5,6 @@ import { useMemo } from 'react';
 import { ClassDistribution } from '../Charts/ClassDistribution';
 import { HighestLog } from '../Charts/HighestLog';
 import { DashboardLogDTO } from '@src/models/DashboardLogDTO';
-import { getItemLevel } from '@src/utils/helpers';
 
 interface BossWithLogs extends DashboardBossDTO {
     players: PlayerDTO[];
@@ -44,18 +43,17 @@ export function Dashboard({
         });
     }, [dashboardBosses, players, searchText]);
 
-    const averageItemLevel = useMemo(() => {
-        const withGear = players.filter(player => getItemLevel(player) > 0);
+    const averageGearScore = useMemo(() => {
+        const withGear = players.filter(player => player.gearScore !== undefined);
         let filteredPlayers = withGear.filter(f => f.killedBosses);
 
         if (filteredPlayers.length === 0) {
             filteredPlayers = withGear.filter(f => f.level === maxLevel);
         }
 
-        const totalItemLevel = filteredPlayers
-            .reduce((sum, player) => sum + getItemLevel(player), 0);
+        const totalGearScore = filteredPlayers.reduce((sum, player) => sum + (player.gearScore ?? 0), 0);
 
-        return filteredPlayers.length ? totalItemLevel / filteredPlayers.length : 0;
+        return filteredPlayers.length ? totalGearScore / filteredPlayers.length : 0;
     }, [players, maxLevel]);
 
     const topDps = useMemo(() => {
@@ -81,9 +79,9 @@ export function Dashboard({
                     <span className='dashboard-stat-value'>{players.length}</span>
                 </div>
                 <div className={statisticsPanelClass}>
-                    <span className='dashboard-stat-label'>Average Item Level</span>
+                    <span className='dashboard-stat-label'>Average GearScore</span>
                     <span className='dashboard-stat-value'>
-                        {averageItemLevel > 0 ? averageItemLevel.toFixed(0) : 'N/A'}
+                        {averageGearScore > 0 ? averageGearScore.toFixed(0) : 'N/A'}
                     </span>
                 </div>
                 {logsAvailable && ([

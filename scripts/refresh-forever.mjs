@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { BlizzardError, createBlizzardClient } from './blizzard-client.mjs';
 import { collectForever, sameGuild } from './forever-data.mjs';
 import { guildContentHash } from './deployment-plan.mjs';
-import { recordEquipment } from './gear-history.mjs';
+import { recordEquipment, recordGearScore } from './gear-history.mjs';
 import { openWowheadCache } from './wowhead-cache.mjs';
 
 // Use only fixed local messages here. These errors are shown in Actions logs.
@@ -37,14 +37,19 @@ export async function publishForever(data, catalog, output) {
     const players = data.players.map(player => {
         const key = `${player.realm}/${player.name}`;
         const profile = profiles[key];
+        const equipped = recordGearScore(undefined, profile?.equipment, player.class);
+        const gearScoreHistory = profile?.gearScoreHistory ?? equipped;
+        if (gearScoreHistory && !profile.gearScoreHistory) profiles[key] = { ...profile, gearScoreHistory };
         const reported = player.itemLevel >= 0 || player.equippedItemLevel >= 0;
         if (profile && !reported && !profile.bestGear) {
             // A cached legacy profile may not have been due for collection yet.
             const bestGear = recordEquipment(undefined, profile.equipment);
-            if (bestGear) profiles[key] = { ...profile, bestGear };
+            if (bestGear) profiles[key] = { ...profiles[key], bestGear };
         }
         return {
             ...versionCharacterImages(player, profile),
+            gearScore: gearScoreHistory?.maximum,
+            equippedGearScore: equipped?.maximum,
             estimatedEquippedItemLevel: reported ? undefined : profiles[key]?.bestGear?.maximum,
         };
     });

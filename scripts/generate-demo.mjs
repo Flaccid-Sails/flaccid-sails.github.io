@@ -2,6 +2,7 @@ import { mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 import { createDemoTalentBuild } from './demo-talents.mjs';
+import { recordGearScore } from './gear-history.mjs';
 import { summarizeReports } from './report-summary.mjs';
 import { collectPlayerLogHistory } from '../site/src/utils/log-progress.ts';
 
@@ -95,6 +96,8 @@ for (const [i, player] of players.entries()) {
         media: `icons/${icons[n]}.webp`,
     })).filter(item => ['NECK', 'FINGER_1', 'FINGER_2', 'TRINKET_1', 'TRINKET_2'].includes(item.slot))
         .concat(outfits[player.class].equipment);
+    player.gearScore = recordGearScore(undefined, profile.equipment, player.class)?.maximum;
+    player.equippedGearScore = player.gearScore;
     characterFiles[`${player.realm}/${player.name}`] = await writeDataset('characters', profile);
 }
 const reportIndex = [];

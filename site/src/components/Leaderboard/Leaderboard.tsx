@@ -44,7 +44,7 @@ export function Leaderboard({
 }: Props): ReactNode {
     const logsAvailable = snapshot.sources?.warcraftLogs.status !== 'unavailable';
     const [searchQuery, setSearchQuery] = useState<string>();
-    const [sortedCriteria, setSortedCriteria] = useState<keyof typeof sortComparers>('ITEM LEVEL');
+    const [sortedCriteria, setSortedCriteria] = useState<keyof typeof sortComparers>('GEARSCORE');
     const [selectedTab, setSelectedTab] = useState<TabType>('PLAYERS');
     const [sortDirection, setSortDirection] = useState<'ASC' | 'DESC'>('DESC');
     const [reportData, setReportData] = useState<{ file: string; reports: ReportIndexEntry[] }>();
@@ -68,7 +68,7 @@ export function Leaderboard({
     }, [selectedTab, snapshot, logsAvailable]);
 
     useEffect(() => {
-        if (!logsAvailable && sortedCriteria === 'LOG') setSortedCriteria('ITEM LEVEL');
+        if (!logsAvailable && sortedCriteria === 'LOG') setSortedCriteria('GEARSCORE');
     }, [logsAvailable, sortedCriteria]);
 
     const globalReports = reportData?.file === snapshot.reportIndexFile ? reportData.reports : undefined;

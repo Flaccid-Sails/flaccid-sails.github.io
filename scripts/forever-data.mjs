@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { BlizzardError } from './blizzard-client.mjs';
 import { createCatalogItemLookup } from './item-levels.mjs';
-import { recordEquipment } from './gear-history.mjs';
+import { recordEquipment, recordGearScore } from './gear-history.mjs';
 import { planCharacterRefresh } from './collection-policy.mjs';
 
 const number = (value, fallback = 0) => {
@@ -191,6 +191,8 @@ async function refreshCharacter(rosterPlayer, rosterCharacter, saved, optional, 
         }
         profile.statistics = mapStatistics(statistics);
         player.equipmentAvailable = true;
+        const history = saved?.gearScoreHistory ?? recordGearScore(undefined, saved?.equipment, player.class);
+        profile.gearScoreHistory = recordGearScore(history, profile.equipment, player.class);
     }
     const reported = player.itemLevel >= 0 || player.equippedItemLevel >= 0;
     if (!reported || saved?.bestGear) {

@@ -65,8 +65,8 @@ test('separate refreshes preserve each character’s best gear through swaps, re
     let now = Date.UTC(2026, 10, 1);
     t.mock.timers.enable({ apis: ['Date'], now });
     const character = { id: 11, name: 'Ai', surname: 'Smash', level: 60, guild: { id: 42 } };
-    const item = (slot, id, level) => ({ slot: { type: slot }, item: { id }, level });
-    let gear = [item('HEAD', 1, 60), item('CHEST', 2, 40)];
+    const item = (slot, id, level, quality = 'RARE') => ({ slot: { type: slot }, item: { id }, level, quality: { type: quality } });
+    let gear = [item('HEAD', 1, 60, 'EPIC'), item('CHEST', 2, 40)];
     let reported = { average_item_level: 58, equipped_item_level: 55 };
     let detailRequests = 0;
     const run = async (elapsed = day) => {
@@ -86,30 +86,40 @@ test('separate refreshes preserve each character’s best gear through swaps, re
         const profile = JSON.parse(await readFile(join(output, index['PvE/Ai ' + character.surname])));
         return { player: snapshot.players[0], profile, hash: snapshot.contentHash };
     };
-    // A saved profile from before history existed contains only the last equipped pieces.
-    assert.equal((await run()).profile.bestGear, undefined);
+    const first = await run();
+    assert.equal(first.profile.bestGear, undefined);
+    assert.equal(first.player.gearScore, 108);
     reported = {};
-    gear = [item('HEAD', 3, 40), item('CHEST', 4, 54)];
+    gear = [item('HEAD', 3, 61), item('CHEST', 4, 54)];
     // The gear alone gives 57. The last displayed Blizzard average was 58.
     const missing = await run();
     assert.equal(missing.player.itemLevel, -1);
     assert.equal(missing.player.equippedItemLevel, -1);
     assert.equal(missing.player.estimatedEquippedItemLevel, 58);
+    assert.equal(missing.player.equippedGearScore, 117);
+    assert.equal(missing.player.gearScore, 123);
+    assert.equal(missing.profile.gearScoreHistory.slots.HEAD.id, 1);
     assert.equal((await run()).profile.bestGear.maximum, 58);
     gear = [item('HEAD', 3, 40), item('CHEST', 4, 60)];
     const upgraded = await run();
     assert.equal(upgraded.player.estimatedEquippedItemLevel, 60);
     assert.equal(upgraded.player.itemLevel, -1);
-    assert.equal(upgraded.profile.bestGear.slots.HEAD.id, 1);
+    assert.equal(upgraded.profile.bestGear.slots.HEAD.id, 3);
     assert.deepEqual(upgraded.profile.equipment.map(i => i.id), [3, 4]);
     assert.equal((await run(1000)).hash, upgraded.hash);
     assert.equal(detailRequests, 4);
 
     character.surname = 'Renamed';
     gear = [item('HEAD', 3, 40)];
-    assert.equal((await run()).player.estimatedEquippedItemLevel, 60);
+    const renamed = await run();
+    assert.equal(renamed.player.estimatedEquippedItemLevel, 60);
+    assert.equal(renamed.player.gearScore, 129);
+    assert.equal(renamed.player.equippedGearScore, 40);
     gear = [];
-    assert.equal((await run()).player.estimatedEquippedItemLevel, 60);
+    const empty = await run();
+    assert.equal(empty.player.estimatedEquippedItemLevel, 60);
+    assert.equal(empty.player.gearScore, 129);
+    assert.equal(empty.player.equippedGearScore, undefined);
     reported = { equipped_item_level: 42 };
     const official = await run();
     assert.equal(official.player.equippedItemLevel, 42);
@@ -117,9 +127,11 @@ test('separate refreshes preserve each character’s best gear through swaps, re
     reported = {};
     assert.equal((await run()).player.estimatedEquippedItemLevel, 60);
 
-    character.id = 12;
+    character.id = 13;
     gear = [item('HEAD', 3, 40)];
-    assert.equal((await run()).player.estimatedEquippedItemLevel, 40);
+    const replacement = await run();
+    assert.equal(replacement.player.estimatedEquippedItemLevel, 40);
+    assert.equal(replacement.player.gearScore, 40);
 });
 
 test('separate refreshes share one week of Wowhead results across characters, including missing items', async t => {

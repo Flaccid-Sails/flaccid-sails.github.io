@@ -8,7 +8,8 @@ import { createBlizzardClient, BlizzardError } from './blizzard-client.mjs';
 import { characterRender, characterTalents, collectForever, mapPlayer, mapEquipment, mapStatistics } from './forever-data.mjs';
 import { publishForever } from './refresh-forever.mjs';
 import { createCatalogItemLookup } from './item-levels.mjs';
-import { recordEquipment } from './gear-history.mjs';
+import { recordEquipment, recordGearScore } from './gear-history.mjs';
+import { scoreItem } from './gear-score.mjs';
 import { openWowheadCache } from './wowhead-cache.mjs';
 
 const configuration = { region: 'eu', ruleset: 'PvE', guildId: 42, guildSlug: 'test-guild', guildName: 'Test Guild' };
@@ -335,15 +336,18 @@ test('publication recalculates the roster estimate from cached gear and clears i
     const output = await mkdtemp(join(tmpdir(), 'forever-equipped-level-'));
     t.after(() => rm(output, { recursive: true, force: true }));
     const player = { ...mapPlayer(summary), estimatedEquippedItemLevel: 30 };
-    const gear = [{ id: 1, slot: 'HEAD', itemLevel: 52, itemLevelSource: 'wowhead' },
-        { id: 2, slot: 'CHEST', itemLevel: 55, itemLevelSource: 'blizzard-catalog' }];
+    const gear = [{ id: 1, slot: 'HEAD', itemLevel: 52, quality: 'EPIC', itemLevelSource: 'wowhead' },
+        { id: 2, slot: 'CHEST', itemLevel: 55, quality: 'RARE', itemLevelSource: 'blizzard-catalog' }];
     const data = { players: [player], profiles: { 'PvE/First Last': { equipment: gear } } };
     const published = async () => (await publishForever(data, {}, output)).players[0];
     assert.equal((await published()).estimatedEquippedItemLevel, 53);
     const snapshot = JSON.parse(await readFile(join(output, 'snapshot.json')));
+    assert.equal(snapshot.players[0].gearScore, 115);
+    assert.equal(snapshot.players[0].equippedGearScore, 115);
     const index = JSON.parse(await readFile(join(output, snapshot.characterIndexFile)));
     const saved = JSON.parse(await readFile(join(output, index['PvE/First Last'])));
     assert.deepEqual(saved.bestGear.slots.HEAD, { id: 1, itemLevel: 52 });
+    assert.equal(saved.gearScoreHistory.maximum, 115);
     gear[0].itemLevel = -1;
     assert.equal((await published()).estimatedEquippedItemLevel, undefined);
     gear[0].itemLevel = 56;
@@ -352,6 +356,21 @@ test('publication recalculates the roster estimate from cached gear and clears i
     player.equippedItemLevel = -1;
     player.itemLevel = 60;
     assert.equal((await published()).estimatedEquippedItemLevel, undefined);
+});
+
+test('Forever GearScore follows TacoTip rarity, slot and Hunter weighting', () => {
+    const head = { id: 1, slot: 'HEAD', itemLevel: 58, quality: 'EPIC' };
+    const chest = { id: 2, slot: 'CHEST', itemLevel: 62, quality: 'RARE' };
+    const weapon = { id: 3, slot: 'MAIN_HAND', itemLevel: 54, quality: 'EPIC', inventoryType: 'Two-Hand' };
+    const bow = { id: 4, slot: 'RANGED', itemLevel: 60, quality: 'RARE' };
+    const trinket = { id: 5, slot: 'TRINKET_1', itemLevel: 51, quality: 'RARE' };
+    const gear = [head, chest, weapon, bow, trinket];
+    assert.deepEqual(gear.map(scoreItem), [66, 63, 122, 19, 29]);
+    assert.equal(recordGearScore(undefined, gear, 'Warrior').maximum, 299);
+    assert.equal(recordGearScore(undefined, gear, 'Hunter').maximum, 297);
+    assert.equal(recordGearScore(undefined, [weapon], 'Hunter').maximum, 122);
+    assert.equal(recordGearScore(undefined, [weapon, { ...bow, itemLevel: -1 }], 'Hunter').maximum, undefined);
+    assert.equal(recordGearScore(undefined, [head, { ...bow, slot: 'SHIRT', itemLevel: -1 }]).maximum, 66);
 });
 
 test('an unavailable gear fallback preserves the last API level until a fresh level is available', async () => {
