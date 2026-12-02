@@ -98,6 +98,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 0.5rem;
     padding-inline: 2rem;
 
     @media (width < 48rem) {
@@ -143,7 +144,17 @@
     width: calc(var(--header-logo-size) * 1.75);
 }
 
+.header-home-link {
+    min-width: 0;
+}
+
 .header-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: unsafe end;
+    height: 1lh;
+    overflow: clip;
+    column-gap: 0.25em;
     color: var(--title-color);
     font-size: 2rem;
     line-height: 1.15;
@@ -152,6 +163,12 @@
     @media (width < 48rem) {
         font-size: 1.5rem;
     }
+}
+
+.header-title-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .header-tools {

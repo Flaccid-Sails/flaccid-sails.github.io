@@ -327,9 +327,10 @@ export function Header({ parameters, theme, requestFailed }: Props): React.React
                         <img className='header-logo-image' src={Images.logo} alt='Flaccid Sails on Warcraft Logs' />
                         <img className='header-logo-border' src={Images.logoBorder} alt='' />
                     </a>
-                    <a href={import.meta.env.BASE_URL} title='Flaccid Sails home'>
+                    <a className='header-home-link' href={import.meta.env.BASE_URL} title='The Flaccid Sails home'>
                         <h1 className='header-title' style={{ textShadow }}>
-                            Flaccid Sails
+                            <span>The </span>
+                            <span className='header-title-name'>Flaccid Sails</span>
                         </h1>
                     </a>
                 </div>
