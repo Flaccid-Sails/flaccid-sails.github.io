@@ -25,9 +25,6 @@
     font-size: 17px;
     line-height: 1.22;
     margin-bottom: 3px;
-
-    a { color: inherit; }
-    a:is(:hover, :focus-visible) { text-decoration: underline; }
 }
 
 .item-quality-poor { color: #9d9d9d; }

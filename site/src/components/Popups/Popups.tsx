@@ -114,6 +114,11 @@ export function Popups(): ReactNode {
             }
 
             if (!hovered) {
+                if (!hoverInside) {
+                    setHoveredOutsideElement(false);
+                    setHoveredInsideElement(false);
+                    return;
+                }
                 removeTimeoutRef.current = setTimeout(() => {
                     removeTimeoutRef.current = undefined;
                     setHoveredOutsideElement(false);
@@ -122,6 +127,7 @@ export function Popups(): ReactNode {
             }
 
             setShouldHoverInside(hoverInside);
+            if (!hoverInside) setHoveredInsideElement(false);
             setContent(() => nextContent);
             setCoords({ top: -99999, left: -99999 });
             setHoveredOutsideElement(true);
@@ -156,7 +162,7 @@ export function Popups(): ReactNode {
                 left: coords?.left,
                 zIndex: 9999,
                 visibility: positioned ? 'visible' : 'hidden',
-                pointerEvents: positioned ? 'auto' : 'none',
+                pointerEvents: positioned && shouldHoverInside ? 'auto' : 'none',
             }}
             onMouseEnter={onMouseEnter}
             onMouseLeave={onMouseLeave}

@@ -21,7 +21,11 @@ export function HoverElement({ content, side, hoverWithin, focusWithin, children
     return (
         <div style={style}
             className={className}
-            onMouseEnter={e => { pointer.current = true; hover(e.currentTarget); }}
+            onMouseEnter={e => {
+                pointer.current = true;
+                if (!hoverWithin) keyboard.current = false;
+                hover(e.currentTarget);
+            }}
             onMouseLeave={e => { pointer.current = false; hover(e.currentTarget); }}
             onFocus={focusWithin ? e => {
                 if (!e.target.matches(':focus-visible')) return;

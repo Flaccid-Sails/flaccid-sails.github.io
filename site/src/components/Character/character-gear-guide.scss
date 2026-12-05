@@ -48,11 +48,6 @@
     outline-offset: 2px;
 }
 
-.character-item-details .gear-guide-item-action {
-    display: block;
-    margin: 8px auto 0;
-}
-
 .gear-guide-fields {
     position: relative;
     z-index: 1;
@@ -159,9 +154,11 @@
     border: 0;
     font-family: inherit;
     text-align: left;
-    cursor: var(--wow-cursor), pointer;
+    text-decoration: none;
     background: url("/assets/gear-guide/divider.webp") bottom center / 100% 7px no-repeat;
 }
+
+.gear-guide-current[href] { cursor: var(--wow-cursor), pointer; }
 
 .gear-guide-current-label {
     display: block;
@@ -233,7 +230,8 @@
     outline-offset: -2px;
 }
 
-.gear-guide-item:hover .gear-guide-item-name {
+.gear-guide-item:hover .gear-guide-item-name,
+.gear-guide-current[href]:hover strong {
     text-decoration: underline;
 }
 

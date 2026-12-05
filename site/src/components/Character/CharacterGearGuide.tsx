@@ -12,6 +12,7 @@ import type { TooltipContext } from './ItemTooltipContent';
 import { characterAsset, leftEquipmentSlots, rightEquipmentSlots, weaponEquipmentSlots } from './equipment-slots';
 
 const qualities = ['poor', 'common', 'uncommon', 'rare', 'epic', 'legendary'];
+const wowheadItem = (id: number) => `https://www.wowhead.com/forever/item=${id}`;
 
 interface PickerChoice { value: string; label: string }
 
@@ -59,12 +60,11 @@ interface Props {
     talentBuilds?: TalentBuild[];
     selection: { slot: string; fromEquipment?: boolean };
     onSlotChange(slot: string): void;
-    onInspect(item: EquipmentDTO, label: string, guideSpec?: string): void;
 }
 
-function GearOption({ item, equipped, empty, slot, label, context, onInspect }: {
+function GearOption({ item, equipped, empty, slot, label, context }: {
     item: BisItem; equipped: boolean; empty: string; slot: string; label: string;
-    context: TooltipContext; onInspect: Props['onInspect'];
+    context: TooltipContext;
 }) {
     const fallback = characterAsset(`empty-slots/ui-paperdoll-slot-${empty}.webp`);
     const candidate: EquipmentDTO = {
@@ -73,10 +73,10 @@ function GearOption({ item, equipped, empty, slot, label, context, onInspect }: 
         itemClass: '', itemSubclass: '', inventoryType: '', stats: [], requirements: [], spells: [], bonusStats: [], sockets: [],
     };
     return <li className={`gear-guide-option${equipped ? ' gear-guide-option-equipped' : ''}`}>
-        <HoverElement side='LEFT' hoverWithin focusWithin
+        <HoverElement side='LEFT' focusWithin
             content={() => <CharacterItemTooltip {...context} item={candidate} label={label} />}>
-            <button type='button' className={`gear-guide-item gear-guide-${qualities[item.quality]}`}
-                aria-haspopup='dialog' onClick={() => onInspect(candidate, label, context.guideSpec)}>
+            <a className={`gear-guide-item gear-guide-${qualities[item.quality]}`}
+                href={wowheadItem(item.id)} target='_blank' rel='noreferrer'>
                 <span className='gear-guide-icon'>
                     <img src={candidate.media} alt='' onError={event => {
                         if (event.currentTarget.getAttribute('src') !== fallback) event.currentTarget.src = fallback;
@@ -90,12 +90,12 @@ function GearOption({ item, equipped, empty, slot, label, context, onInspect }: 
                     <span aria-label={`Rank ${item.rank}`}>{item.rank}</span>
                     {item.delta !== undefined && <small title="Difference reported by wowtbc.gg">{item.delta}%</small>}
                 </span>
-            </button>
+            </a>
         </HoverElement>
     </li>;
 }
 
-export function CharacterGearGuide({ player, equipment, talentBuilds, selection, onSlotChange, onInspect }: Props) {
+export function CharacterGearGuide({ player, equipment, talentBuilds, selection, onSlotChange }: Props) {
     const [spec, setSpec] = useState('');
     const guides = bisGuidesFor(player.class);
     const active = activeBisSpec(player, talentBuilds);
@@ -108,19 +108,16 @@ export function CharacterGearGuide({ player, equipment, talentBuilds, selection,
         .map(slot => [slot.key, slot]));
     slots.set('TWO_HAND', { key: 'TWO_HAND', label: 'Two-Hand', emptyIcon: 'mainhand' });
 
-    const mainHand = equipment.find(item => item.slot === 'MAIN_HAND');
-    const requested = selection.fromEquipment && selection.slot === 'MAIN_HAND' && isTwoHanded(mainHand) ? 'TWO_HAND'
+    const clickedItem = selection.fromEquipment ? equipment.find(item => item.slot === selection.slot) : undefined;
+    const slot = clickedItem?.slot === 'MAIN_HAND' && isTwoHanded(clickedItem) ? 'TWO_HAND'
         : selection.slot === 'RELIC' ? 'RANGED' : selection.slot;
-    const equippedSlot = selection.fromEquipment && [...rows.values()].find(row => row.equipped?.slot === requested)?.slot;
-    const preferred = equippedSlot || requested;
-    const slot = rows.has(preferred) ? preferred
-        : preferred === 'MAIN_HAND' && rows.has('TWO_HAND') ? 'TWO_HAND'
-        : preferred === 'TWO_HAND' && rows.has('MAIN_HAND') ? 'MAIN_HAND'
-        : rows.keys().next().value!;
-    const row = rows.get(slot)!;
+    const row = rows.get(slot);
+    const options = row?.items ?? [];
     const label = slots.get(slot)?.label ?? slot;
     const empty = slots.get(slot)?.emptyIcon ?? 'mainhand';
-    const currentItem = row.equipped;
+    const currentItem = clickedItem ?? row?.equipped;
+    const currentRank = options.find(item => item.id === currentItem?.id)?.rank;
+    const availableSlots = rows.has(slot) ? [...rows.keys()] : [slot, ...rows.keys()];
     const tooltipContext = { player, equipment, talentBuilds };
 
     return <section className='character-stat-section gear-guide' aria-labelledby='gear-guide-title'>
@@ -129,23 +126,24 @@ export function CharacterGearGuide({ player, equipment, talentBuilds, selection,
             <GearPicker label='Specialization' value={selected.id} onChange={setSpec}
                 choices={guides.map(option => ({ value: option.id, label: option.name }))} />
             <GearPicker label='Equipment slot' value={slot} onChange={onSlotChange}
-                choices={[...rows.keys()].map(key => ({ value: key, label: slots.get(key)?.label ?? key }))} />
+                choices={availableSlots.map(key => ({ value: key, label: slots.get(key)?.label ?? key }))} />
         </div>
-        {currentItem && <HoverElement side='LEFT' hoverWithin focusWithin
+        {currentItem && <HoverElement side='LEFT' focusWithin
             content={() => <CharacterItemTooltip {...tooltipContext} item={currentItem} label={label} />}>
-            <button type='button' className='gear-guide-current' aria-haspopup='dialog' onClick={() => onInspect(currentItem, label)}>
+            <a className='gear-guide-current' href={currentItem.id > 0 ? wowheadItem(currentItem.id) : undefined}
+                target='_blank' rel='noreferrer'>
                 <span className='gear-guide-icon'><img src={imageUrl(currentItem.media) || characterAsset(`empty-slots/ui-paperdoll-slot-${empty}.webp`)} alt='' /></span>
                 <span>
-                    <small className='gear-guide-current-label'>{row.rank ? `Equipped · Rank ${row.rank}` : 'Equipped'}</small>
+                    <small className='gear-guide-current-label'>{currentRank ? `Equipped · Rank ${currentRank}` : 'Equipped'}</small>
                     <strong className={`gear-guide-${currentItem.quality.toLowerCase()}`}>{currentItem.name}</strong>
                 </span>
-            </button>
+            </a>
         </HoverElement>}
-        <div className='gear-guide-list-label'><span>Pre-Raid</span><span>{row.items.length} items</span></div>
-        <ol className='gear-guide-options' aria-label='Ranked gear'>
-            {row.items.map(item => <GearOption key={item.id} item={item} equipped={row.rank === item.rank && row.equipped?.id === item.id}
-                empty={empty} slot={slot} label={label} context={{ ...tooltipContext, guideSpec: selected.id }} onInspect={onInspect} />)}
-        </ol>
+        <div className='gear-guide-list-label'><span>Pre-Raid</span><span>{options.length} items</span></div>
+        {options.length ? <ol className='gear-guide-options' aria-label='Ranked gear'>
+            {options.map(item => <GearOption key={item.id} item={item} equipped={currentItem?.id === item.id}
+                empty={empty} slot={slot} label={label} context={{ ...tooltipContext, guideSpec: selected.id }} />)}
+        </ol> : <p className='character-status' role='status'>No recommendations for this slot.</p>}
         <a className='gear-guide-attribution' href={selected.source} target='_blank' rel='noreferrer'>
             wowtbc.gg Pre-Raid
         </a>

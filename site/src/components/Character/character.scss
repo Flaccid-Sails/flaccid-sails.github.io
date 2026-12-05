@@ -556,30 +556,6 @@
     font-size: 17px;
 }
 
-.character-item-details {
-    position: fixed;
-    inset: 0;
-    margin: auto;
-    padding: 0;
-    border: 0;
-    color: inherit;
-    background: transparent;
-}
-
-.character-item-details::backdrop {
-    background: #0008;
-}
-
-.character-item-details .wow-close-button {
-    position: absolute;
-    right: 4px;
-    top: 3px;
-}
-
-.character-item-details .character-item-name {
-    padding-right: 26px;
-}
-
 .character-equipment-frame:focus-visible {
     outline: 2px solid #ffd267;
     outline-offset: -8px;

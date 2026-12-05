@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { CSSProperties } from 'react';
 import type { EquipmentDTO } from '@src/models/EquipmentDTO';
 import type { PlayerDTO } from '@src/models/PlayerDTO';
 import type { TalentBuild } from '@src/models/Talents';
@@ -19,7 +19,6 @@ export interface TooltipContext {
 export interface ItemTooltipProps extends TooltipContext {
     item: EquipmentDTO;
     label: string;
-    action?: ReactNode;
 }
 
 function ItemSetBonuses({ item, equipment }: Pick<ItemTooltipProps, 'item' | 'equipment'>) {
@@ -35,7 +34,7 @@ function ItemSetBonuses({ item, equipment }: Pick<ItemTooltipProps, 'item' | 'eq
     </ul>;
 }
 
-export function ItemTooltipContent({ item, label, player, equipment, talentBuilds, guideSpec, action }: ItemTooltipProps) {
+export function ItemTooltipContent({ item, label, player, equipment, talentBuilds, guideSpec }: ItemTooltipProps) {
     const data = itemTooltipData(item.id);
     const transmog = transmogName(item.transmog);
     const { base, effects } = tooltipStats(item);
@@ -58,11 +57,7 @@ export function ItemTooltipContent({ item, label, player, equipment, talentBuild
 
     return <>
         <div className='item-tooltip-pane'>
-            <p className={`character-item-name item-quality-${item.quality.toLowerCase()}`}>
-                {item.id > 0
-                    ? <a href={`https://www.wowhead.com/forever/item=${item.id}`} target='_blank' rel='noreferrer'>{item.name}</a>
-                    : item.name}
-            </p>
+            <p className={`character-item-name item-quality-${item.quality.toLowerCase()}`}>{item.name}</p>
             {transmog && <div className='item-transmog'><p>Transmogrified to:</p><p>{transmog}</p></div>}
             {binding && <p>{binding}</p>}
             {data?.unique && <p>{data.unique}</p>}
@@ -82,7 +77,6 @@ export function ItemTooltipContent({ item, label, player, equipment, talentBuild
             {contribution !== undefined && <p className='item-tooltip-score' title={guideSpec ? 'Estimated for this guide specialization' : 'Contribution to the equipped score'}>
                 GearScore: {contribution.toFixed(1)}
             </p>}
-            {action}
         </div>
         {matching.length > 0 && <section className='item-tooltip-pane item-tooltip-bis'
             aria-label={`${player.class} pre-raid ranks`}

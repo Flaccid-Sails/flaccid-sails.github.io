@@ -10,12 +10,10 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useSta
 import { classPortrait, WindowFrame } from '../Frame/WindowFrame';
 import { useDialogFade } from '../Frame/useDialogFade';
 import { ScrollView } from '../ScrollView/ScrollView';
-import { CharacterItem, CharacterItemTooltip } from './CharacterItem';
-import type { ItemTooltipProps } from './ItemTooltipContent';
+import { CharacterItem } from './CharacterItem';
 import { CharacterStatistics } from './CharacterStatistics';
 import { CharacterModel } from './CharacterModel';
 import { CloseButton } from '../Button/CloseButton';
-import { Button } from '../Button/Button';
 import { PlayerPortrait } from '../Portrait/PlayerPortrait';
 import { characterAsset, EquipmentSlot, leftEquipmentSlots, rightEquipmentSlots, weaponEquipmentSlots } from './equipment-slots';
 import './character.scss';
@@ -26,37 +24,18 @@ const CharacterGearGuide = lazy(() => import('./CharacterGearGuide').then(module
 interface CharacterDetails { equipment: EquipmentDTO[]; statistics: StatisticsDTO; talentBuilds?: TalentBuild[] }
 interface Props { players?: PlayerDTO[] }
 
-function ItemDetails({ onClose, onShowGuide, ...tooltip }: ItemTooltipProps & {
-    onClose(): void; onShowGuide?(): void;
-}) {
-    const ref = useRef<HTMLDialogElement>(null);
-    useLayoutEffect(() => { ref.current?.showModal(); }, []);
-    return <dialog ref={ref} className='character-item-details' aria-label={tooltip.item.name} onClose={onClose}
-        onClick={event => { if (event.target === ref.current) ref.current?.close(); }}>
-        <CharacterItemTooltip {...tooltip} action={onShowGuide && (
-            <Button className='gear-guide-item-action' onClick={() => {
-                ref.current?.close();
-                onShowGuide();
-            }}>Find upgrades</Button>
-        )} />
-        <CloseButton aria-label='Close item details' onClick={() => ref.current?.close()} />
-    </dialog>;
-}
-
 export function CharacterDialog({ players }: Props) {
     const [selected, setSelected] = useState<PlayerDTO>();
     const player = selected && currentRosterPlayer(selected, players);
     const [details, setDetails] = useState<CharacterDetails>();
     const [failed, setFailed] = useState(false);
     const [guideSelection, setGuideSelection] = useState<{ slot: string; fromEquipment?: boolean }>();
-    const [inspected, setInspected] = useState<{ item: EquipmentDTO; label: string; guideSpec?: string }>();
     const windowRef = useRef<HTMLDivElement>(null);
     const gearToggleRef = useRef<HTMLButtonElement>(null);
     const sidebarViewportRef = useRef<HTMLDivElement>(null);
     const { isClosing, cancelClose, fadeOut } = useDialogFade();
     const isOpen = Boolean(player) && !isClosing;
     const close = useCallback(() => {
-        setInspected(undefined);
         EventEmitter.emit('CLOSE_POPUPS');
         fadeOut(() => {
             setSelected(undefined);
@@ -85,7 +64,6 @@ export function CharacterDialog({ players }: Props) {
         let active = true;
         setDetails(undefined);
         setFailed(false);
-        setInspected(undefined);
         void Promise.all([
             readData<EquipmentDTO[]>(`/equipment/${realm}/${name}`),
             readData<StatisticsDTO>(`/statistics/${realm}/${name}`),
@@ -106,7 +84,6 @@ export function CharacterDialog({ players }: Props) {
         const frame = windowRef.current!;
         frame.querySelector<HTMLButtonElement>('.wow-window-close')?.focus({ preventScroll: true });
         const onKeyDown = (event: KeyboardEvent) => {
-            if (frame.querySelector('dialog[open]')) return;
             if (event.key === 'Escape') { close(); event.preventDefault(); }
             if (event.key !== 'Tab') return;
             const controls = Array.from(frame.querySelectorAll<HTMLElement>('button:not(:disabled), summary, a[href], [tabindex="0"]'))
@@ -124,13 +101,15 @@ export function CharacterDialog({ players }: Props) {
     const classSlug = player.class.toLowerCase().replaceAll(' ', '-');
     const portrait = classPortrait(player.class);
     const tooltipContext = details && { player, equipment: details.equipment, talentBuilds: details.talentBuilds };
-    const inspect = (item: EquipmentDTO, label: string, guideSpec?: string) => {
-        EventEmitter.emit('CLOSE_POPUPS');
-        setInspected({ item, label, guideSpec });
+    const showGuide = (slot: string) => {
+        setGuideSelection({ slot, fromEquipment: true });
+        const toggle = gearToggleRef.current;
+        toggle?.scrollIntoView({ block: 'nearest' });
+        toggle?.focus({ preventScroll: true });
     };
     const renderSlot = (slot: EquipmentSlot, side: 'LEFT' | 'RIGHT' | 'UP') => {
         const item = details?.equipment.find(item => item.slot === slot.key || slot.aliases?.includes(item.slot));
-        return <CharacterItem key={slot.key} item={item} slot={slot} side={side} tooltipContext={tooltipContext} onInspect={inspect} />;
+        return <CharacterItem key={slot.key} item={item} slot={slot} side={side} tooltipContext={tooltipContext} onOpenGuide={showGuide} />;
     };
 
     return <div className={`character-overlay dialog-fade${isClosing ? ' dialog-fade-out' : ''}`} aria-hidden={isClosing}>
@@ -139,14 +118,6 @@ export function CharacterDialog({ players }: Props) {
             <WindowFrame player={player} portrait={portrait} />
             <h1 id='character-heading' className='wow-window-title'>{player.name}</h1>
             <CloseButton className='wow-window-close' onClick={close} aria-label='Close character details' />
-            {inspected && tooltipContext && <ItemDetails {...tooltipContext} {...inspected} onClose={() => setInspected(undefined)}
-                onShowGuide={inspected.guideSpec || ['SHIRT', 'TABARD'].includes(inspected.item.slot) ? undefined : () => {
-                    setGuideSelection({ slot: inspected.item.slot, fromEquipment: true });
-                    requestAnimationFrame(() => {
-                        gearToggleRef.current?.scrollIntoView({ block: 'nearest' });
-                        gearToggleRef.current?.focus({ preventScroll: true });
-                    });
-                }} />}
             <div className='character-viewport' tabIndex={0} aria-label='Equipment and character statistics'
                 onScrollCapture={() => EventEmitter.emit('CLOSE_POPUPS')}>
                 <div className='character-layout' aria-busy={!details && !failed}>
@@ -183,7 +154,7 @@ export function CharacterDialog({ players }: Props) {
                                 {details && guideSelection && <Suspense fallback={<p className='character-status' role='status'>Loading gear guide…</p>}>
                                     <CharacterGearGuide key={`${player.realm}/${player.name}`} player={player}
                                         equipment={details.equipment} talentBuilds={details.talentBuilds} selection={guideSelection}
-                                        onSlotChange={slot => setGuideSelection({ slot })} onInspect={inspect} />
+                                        onSlotChange={slot => setGuideSelection({ slot })} />
                                 </Suspense>}
                                 {details && !guideSelection && <CharacterStatistics player={player} statistics={details.statistics} />}
                                 {!details && <p className='character-status' role='status'>{failed ? 'Character details are unavailable.' : 'Loading character details…'}</p>}

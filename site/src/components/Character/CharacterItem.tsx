@@ -8,7 +8,7 @@ import type { ItemTooltipProps, TooltipContext } from './ItemTooltipContent';
 const TooltipContent = lazy(() => import('./ItemTooltipContent').then(module => ({ default: module.ItemTooltipContent })));
 
 export function CharacterItemTooltip(props: ItemTooltipProps) {
-    return <div className='character-item-tooltip'>
+    return <div className='character-item-tooltip' role='tooltip'>
         <Suspense fallback={<div className='item-tooltip-pane'><p className='character-item-name'>{props.item.name}</p></div>}>
             <TooltipContent {...props} />
         </Suspense>
@@ -20,10 +20,10 @@ interface Props {
     slot: EquipmentSlot;
     side: 'LEFT' | 'UP' | 'RIGHT';
     tooltipContext?: TooltipContext;
-    onInspect(item: EquipmentDTO, label: string): void;
+    onOpenGuide(slot: string): void;
 }
 
-export function CharacterItem({ item, slot, side, tooltipContext, onInspect }: Props) {
+export function CharacterItem({ item, slot, side, tooltipContext, onOpenGuide }: Props) {
     const frame = {
         className: `character-equipment-frame ${item ? '' : 'character-equipment-empty'}`,
         'data-equipment-slot': slot.key, 'aria-label': `${slot.label}: ${item?.name ?? 'Empty'}`,
@@ -36,9 +36,9 @@ export function CharacterItem({ item, slot, side, tooltipContext, onInspect }: P
     </>;
 
     return <div className={`character-equipment-slot character-equipment-info-${side.toLowerCase()}`}>
-        {item && tooltipContext ? <HoverElement className='character-equipment-hover' side={side} hoverWithin focusWithin
+        {item && tooltipContext ? <HoverElement className='character-equipment-hover' side={side} focusWithin
             content={() => <CharacterItemTooltip {...tooltipContext} item={item} label={slot.label} />}>
-            <button type='button' {...frame} aria-haspopup='dialog' onClick={() => onInspect(item, slot.label)}>{icon}</button>
+            <button type='button' {...frame} aria-controls='character-stat-panel' onClick={() => onOpenGuide(item.slot)}>{icon}</button>
         </HoverElement> : <div {...frame} role='img'>{icon}</div>}
         {item && <div className='character-equipment-info'>
             <div className='character-equipment-info-line'>
