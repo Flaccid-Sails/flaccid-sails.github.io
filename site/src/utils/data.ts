@@ -3,6 +3,7 @@ import { ReportIndexEntry } from '@src/models/ReportIndexEntry';
 import { ReportDTO } from '@src/models/ReportDTO';
 import { DashboardBossDTO } from '@src/models/DashboardBossDTO';
 import { TalentCatalog } from '@src/models/Talents';
+import { RaidRecap } from '@src/models/RaidRecap';
 
 let snapshot: Promise<Snapshot> | undefined;
 const files = new Map<string, Promise<unknown>>();
@@ -62,6 +63,10 @@ export async function loadReportIndex(data?: Snapshot): Promise<ReportIndexEntry
 
 export async function loadDashboard(data?: Snapshot): Promise<DashboardBossDTO[]> {
     return fromSnapshot(data, current => current.dashboardFile);
+}
+
+export async function loadRaidRecap(snapshot: Snapshot): Promise<RaidRecap | undefined> {
+    if (snapshot.raidRecapFile) return readFile<RaidRecap>(snapshot.raidRecapFile);
 }
 
 export async function loadTalentCatalog(data?: Snapshot): Promise<TalentCatalog> {

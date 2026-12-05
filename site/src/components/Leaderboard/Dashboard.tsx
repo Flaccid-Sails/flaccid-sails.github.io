@@ -1,3 +1,4 @@
+import { getGearScore } from '@src/utils/helpers';
 import { Images } from '@src/utils/images';
 import { PlayerDTO } from '@src/models/PlayerDTO';
 import { DashboardBossDTO } from '@src/models/DashboardBossDTO';
@@ -5,6 +6,8 @@ import { useMemo } from 'react';
 import { ClassDistribution } from '../Charts/ClassDistribution';
 import { HighestLog } from '../Charts/HighestLog';
 import { DashboardLogDTO } from '@src/models/DashboardLogDTO';
+import { Snapshot } from '@src/models/Snapshot';
+import { RaidRecapPanel } from './RaidRecapPanel';
 
 interface BossWithLogs extends DashboardBossDTO {
     players: PlayerDTO[];
@@ -16,6 +19,7 @@ interface Props {
     maxLevel?: number;
     searchText?: string;
     logsAvailable: boolean;
+    snapshot: Snapshot;
 }
 
 export function Dashboard({
@@ -24,6 +28,7 @@ export function Dashboard({
     maxLevel,
     searchText,
     logsAvailable,
+    snapshot,
 }: Props): React.ReactNode {
     const bossesWithHighestDifficultyLogs = useMemo(() => {
         const search = searchText?.trim().toLowerCase();
@@ -44,14 +49,14 @@ export function Dashboard({
     }, [dashboardBosses, players, searchText]);
 
     const averageGearScore = useMemo(() => {
-        const withGear = players.filter(player => player.gearScore !== undefined);
+        const withGear = players.filter(player => getGearScore(player) !== undefined);
         let filteredPlayers = withGear.filter(f => f.killedBosses);
 
         if (filteredPlayers.length === 0) {
             filteredPlayers = withGear.filter(f => f.level === maxLevel);
         }
 
-        const totalGearScore = filteredPlayers.reduce((sum, player) => sum + (player.gearScore ?? 0), 0);
+        const totalGearScore = filteredPlayers.reduce((sum, player) => sum + (getGearScore(player) ?? 0), 0);
 
         return filteredPlayers.length ? totalGearScore / filteredPlayers.length : 0;
     }, [players, maxLevel]);
@@ -97,6 +102,7 @@ export function Dashboard({
                     </div>
                 ))}
             </div>
+            <RaidRecapPanel snapshot={snapshot} />
             <div className='dashboard-charts'>
                 <ClassDistribution players={players}
                     maxLevel={maxLevel} />
@@ -139,9 +145,7 @@ export function Dashboard({
                         </div>
                     </section>
                 ))}
-                {bossesWithHighestDifficultyLogs.length === 0 && <p className='dashboard-empty'>
-                    {logsAvailable ? 'No boss parses yet' : 'This guild’s raid logs are not connected.'}
-                </p>}
+                {logsAvailable && bossesWithHighestDifficultyLogs.length === 0 && <p className='dashboard-empty'>No boss parses yet</p>}
             </div>
         </div>
     );

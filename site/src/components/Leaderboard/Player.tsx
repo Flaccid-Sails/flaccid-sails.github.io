@@ -1,6 +1,6 @@
 import { PlayerDTO } from '@src/models/PlayerDTO';
 import { ZoneDTO } from '@src/models/ZoneDTO';
-import { calculateTimeDifference, colorParse, sortComparers, toRoman, transformParse } from '@src/utils/helpers';
+import { calculateTimeDifference, colorParse, getGearScore, sortComparers, toRoman, transformParse } from '@src/utils/helpers';
 import { Images } from '@src/utils/images';
 import { ReactNode } from 'react';
 import { EventEmitter } from '@src/utils/event-emitter';
@@ -16,6 +16,7 @@ interface Props {
 }
 
 export function Player({ player, maxLevel, sortedCriteria, zones, logsAvailable = true }: Props): ReactNode {
+    const gearScore = getGearScore(player);
     const lastLogin = calculateTimeDifference(player.lastLogin, true);
     const classSlug = player.class.toLowerCase().replaceAll(' ', '-');
     const rankTitle = player.rank === 0 ? 'Guild master' : player.rank > 0 && player.rank <= 2 ? 'Captain' : player.class;
@@ -96,9 +97,9 @@ export function Player({ player, maxLevel, sortedCriteria, zones, logsAvailable 
                     <span className='player-stat-label'>Level</span>
                     <span className='player-stat-value'>{player.level}</span>
                 </div>}
-                {player.gearScore !== undefined && <div className='player-stat' title='Best GearScore from saved gear'>
+                {gearScore !== undefined && <div className='player-stat' title='Highest observed GearScore out of 1,000 across saved equipped sets.'>
                     <span className='player-stat-label'>GearScore</span>
-                    <span className='player-stat-value'>{player.gearScore}</span>
+                    <span className='player-stat-value'>{gearScore}</span>
                 </div>}
                 {scores.map(score => <div key={score.type} className='player-stat'>
                     <span className='player-stat-label'>{score.label}</span>

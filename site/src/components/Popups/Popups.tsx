@@ -107,7 +107,7 @@ export function Popups(): ReactNode {
     }, [hoverOutsideElement, hoveredInsideElement]);
 
     useEffect(() => {
-        return EventEmitter.subscribe('HOVER_ELEMENT', (event, side, nextContent, hovered, hoverInside) => {
+        return EventEmitter.subscribe('HOVER_ELEMENT', (rect, side, nextContent, hovered, hoverInside) => {
             if (removeTimeoutRef.current) {
                 clearTimeout(removeTimeoutRef.current);
                 removeTimeoutRef.current = undefined;
@@ -127,7 +127,6 @@ export function Popups(): ReactNode {
             setHoveredOutsideElement(true);
             setPositioned(false);
 
-            const rect = (event.currentTarget as Element).getBoundingClientRect();
             setPending({ rect, side });
         });
     }, []);

@@ -3,6 +3,7 @@ import { Talent, TalentBuild, TalentCatalog, TalentTree } from '@src/models/Tale
 import { PlayerApiDTO } from '@src/models/PlayerApiDTO';
 import { EventEmitter } from '@src/utils/event-emitter';
 import { loadTalentCatalog, readData } from '@src/utils/data';
+import { isShockadinBuild } from '@src/utils/paladin-build';
 import { CloseButton } from '../Button/CloseButton';
 import { HoverElement } from '../Popups/HoverElement';
 import { classPortrait, WindowFrame } from '../Frame/WindowFrame';
@@ -174,6 +175,7 @@ export function SpecializationsDialog({ players }: Props) {
     const current = catalog?.classes[className];
     const classSlug = className.toLowerCase();
     const build = builds?.[activeBuild];
+    const isShockadin = className === 'Paladin' && isShockadinBuild(build);
     const ranks = build?.ranks ?? {};
     const pointTotal = Object.values(ranks).reduce((sum, rank) => sum + rank, 0);
     const pointBudget = Math.max(0, Math.min(player?.level ?? 60, 60) - 9);
@@ -205,7 +207,8 @@ export function SpecializationsDialog({ players }: Props) {
                 </div>
                 <div className='talents-area'>
                     <div className='talents-summary'>
-                        <p>{player?.name ?? className}{player && ` · Level ${player.level}`}<span>{player?.realm === 'Preview' ? ' · Sample build' : ''}</span></p>
+                        <p>{player?.name ?? className}{player && ` · Level ${player.level}`}{isShockadin && ' · Shockadin'}
+                            <span>{player?.realm === 'Preview' ? ' · Sample build' : ''}</span></p>
                         <div className='talents-unspent'>Unspent Talents <strong>{builds ? Math.max(0, pointBudget - pointTotal) : '?'}</strong></div>
                     </div>
                     {!catalog && <p className='talents-loading'>{catalogFailed ? 'Talents are unavailable.' : 'Loading talents…'}</p>}

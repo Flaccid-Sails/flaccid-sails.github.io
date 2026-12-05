@@ -84,10 +84,14 @@ test('separate refreshes preserve each character’s best gear through swaps, re
         } }) });
         const index = JSON.parse(await readFile(join(output, snapshot.characterIndexFile)));
         const profile = JSON.parse(await readFile(join(output, index['PvE/Ai ' + character.surname])));
-        return { player: snapshot.players[0], profile, hash: snapshot.contentHash };
+        const archive = JSON.parse(await readFile(join(output, profile.gearArchiveFile)));
+        return { player: snapshot.players[0], profile, archive, hash: snapshot.contentHash };
     };
     const first = await run();
-    assert.equal(first.profile.bestGear, undefined);
+    assert.equal(first.profile.bestGear.maximum, 50);
+    assert.equal(first.profile.gearArchive, undefined);
+    assert.equal(first.profile.gearArchiveFile, 'gear-history/11.json');
+    assert.equal(first.archive.outfits.length, 1);
     assert.equal(first.player.gearScore, 108);
     reported = {};
     gear = [item('HEAD', 3, 61), item('CHEST', 4, 54)];
@@ -99,6 +103,7 @@ test('separate refreshes preserve each character’s best gear through swaps, re
     assert.equal(missing.player.equippedGearScore, 117);
     assert.equal(missing.player.gearScore, 123);
     assert.equal(missing.profile.gearScoreHistory.slots.HEAD.id, 1);
+    assert.equal(missing.archive.outfits.length, 2);
     assert.equal((await run()).profile.bestGear.maximum, 58);
     gear = [item('HEAD', 3, 40), item('CHEST', 4, 60)];
     const upgraded = await run();
@@ -115,6 +120,8 @@ test('separate refreshes preserve each character’s best gear through swaps, re
     assert.equal(renamed.player.estimatedEquippedItemLevel, 60);
     assert.equal(renamed.player.gearScore, 129);
     assert.equal(renamed.player.equippedGearScore, 40);
+    assert.equal(renamed.profile.gearArchiveFile, 'gear-history/11.json');
+    assert.ok(renamed.archive.items.some(item => item.id === 1));
     gear = [];
     const empty = await run();
     assert.equal(empty.player.estimatedEquippedItemLevel, 60);
@@ -132,6 +139,9 @@ test('separate refreshes preserve each character’s best gear through swaps, re
     const replacement = await run();
     assert.equal(replacement.player.estimatedEquippedItemLevel, 40);
     assert.equal(replacement.player.gearScore, 40);
+    assert.equal(replacement.archive.outfits.length, 1);
+    assert.equal(replacement.profile.gearArchiveFile, 'gear-history/13.json');
+    await assert.rejects(readFile(join(output, first.profile.gearArchiveFile)), { code: 'ENOENT' });
 });
 
 test('separate refreshes share one week of Wowhead results across characters, including missing items', async t => {

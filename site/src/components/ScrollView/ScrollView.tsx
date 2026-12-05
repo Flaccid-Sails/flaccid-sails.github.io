@@ -10,9 +10,10 @@ interface Props extends PropsWithChildren {
     style?: CSSProperties;
     className?: string;
     proportionalThumb?: boolean;
+    viewportLabel?: string;
 }
 
-function ScrollViewComponent({ className, style, children, proportionalThumb = false }: Props, ref: Ref<HTMLDivElement>): React.ReactNode {
+function ScrollViewComponent({ className, style, children, proportionalThumb = false, viewportLabel }: Props, ref: Ref<HTMLDivElement>): React.ReactNode {
     const vpRef = useRef<HTMLDivElement>(null);
     const contentRef = useRef<HTMLDivElement>(null);
     const viewportRef = useMemo(() => mergeRefs([ref, vpRef]), [ref]);
@@ -174,6 +175,9 @@ function ScrollViewComponent({ className, style, children, proportionalThumb = f
         <div style={style} className={['scrollview', className].filter(Boolean).join(' ')}>
             <div ref={viewportRef}
                 className='viewport'
+                role={viewportLabel ? 'region' : undefined}
+                aria-label={viewportLabel}
+                tabIndex={viewportLabel ? 0 : undefined}
             >
                 <div ref={contentRef}>{children}</div>
             </div>

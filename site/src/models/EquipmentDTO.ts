@@ -9,6 +9,8 @@ export interface EquipmentDTO {
     quality: string;
     armor?: number;
     transmog?: string;
+    binding?: string;
+    durability?: string;
     socketBonus?: string;
     itemClass: string;
     itemSubclass: string;
@@ -18,6 +20,8 @@ export interface EquipmentDTO {
     requirements: string[];
     spells: string[];
     enchant?: string;
+    bonusIds?: number[];
+    enchantIds?: number[];
     sockets: SocketDTO[];
     itemLevel: number;
     itemLevelSource?: 'blizzard-catalog' | 'wowhead';

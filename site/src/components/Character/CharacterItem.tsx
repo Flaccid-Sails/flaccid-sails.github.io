@@ -1,29 +1,17 @@
 import { EquipmentDTO } from '@src/models/EquipmentDTO';
 import { Images } from '@src/utils/images';
-import { CSSProperties } from 'react';
+import { CSSProperties, lazy, Suspense } from 'react';
 import { HoverElement } from '../Popups/HoverElement';
 import { characterAsset, EquipmentSlot } from './equipment-slots';
+import type { ItemTooltipProps, TooltipContext } from './ItemTooltipContent';
 
-export function CharacterItemTooltip({ item, label }: { item: EquipmentDTO; label: string }) {
+const TooltipContent = lazy(() => import('./ItemTooltipContent').then(module => ({ default: module.ItemTooltipContent })));
+
+export function CharacterItemTooltip(props: ItemTooltipProps) {
     return <div className='character-item-tooltip'>
-        <p className='character-item-name' style={{ color: `var(--quality-${item.quality.toLowerCase()}-color)` }}>
-            {item.id > 0
-                ? <a href={`https://www.wowhead.com/forever/item=${item.id}`} target='_blank' rel='noreferrer'>{item.name}</a>
-                : item.name}
-        </p>
-        {item.itemLevel > 0 && <p className='item-level'>Item Level {item.itemLevel}</p>}
-        {item.transmog && <p className='item-transmog'>{item.transmog}</p>}
-        <div className='character-item-type'><span>{label}</span><span>{item.itemSubclass !== 'Miscellaneous' ? item.itemSubclass : item.inventoryType}</span></div>
-        {Boolean(item.armor) && <p>{item.armor} Armor</p>}
-        {item.stats.map(stat => <p key={stat}>{stat}</p>)}
-        {item.bonusStats.map(stat => <p key={stat} className='item-attribute'>+{stat}</p>)}
-        {item.enchant && <p className='item-attribute'>{item.enchant}</p>}
-        {item.sockets.map(socket => <div key={socket.id} className='character-item-socket'>
-            <img src={socket.media || Images.wowIcon} alt='' /><span>{socket.display}</span>
-        </div>)}
-        {item.socketBonus && <p className='item-attribute'>Socket Bonus: {item.socketBonus}</p>}
-        {item.requirements.map(requirement => <p key={requirement}>{requirement}</p>)}
-        {item.spells.map(spell => <p key={spell} className='item-attribute'>{spell}</p>)}
+        <Suspense fallback={<div className='item-tooltip-pane'><p className='character-item-name'>{props.item.name}</p></div>}>
+            <TooltipContent {...props} />
+        </Suspense>
     </div>;
 }
 
@@ -31,10 +19,11 @@ interface Props {
     item?: EquipmentDTO;
     slot: EquipmentSlot;
     side: 'LEFT' | 'UP' | 'RIGHT';
+    tooltipContext?: TooltipContext;
     onInspect(item: EquipmentDTO, label: string): void;
 }
 
-export function CharacterItem({ item, slot, side, onInspect }: Props) {
+export function CharacterItem({ item, slot, side, tooltipContext, onInspect }: Props) {
     const frame = {
         className: `character-equipment-frame ${item ? '' : 'character-equipment-empty'}`,
         'data-equipment-slot': slot.key, 'aria-label': `${slot.label}: ${item?.name ?? 'Empty'}`,
@@ -47,8 +36,8 @@ export function CharacterItem({ item, slot, side, onInspect }: Props) {
     </>;
 
     return <div className={`character-equipment-slot character-equipment-info-${side.toLowerCase()}`}>
-        {item ? <HoverElement className='character-equipment-hover' side={side} hoverWithin
-            content={() => <CharacterItemTooltip item={item} label={slot.label} />}>
+        {item && tooltipContext ? <HoverElement className='character-equipment-hover' side={side} hoverWithin focusWithin
+            content={() => <CharacterItemTooltip {...tooltipContext} item={item} label={slot.label} />}>
             <button type='button' {...frame} aria-haspopup='dialog' onClick={() => onInspect(item, slot.label)}>{icon}</button>
         </HoverElement> : <div {...frame} role='img'>{icon}</div>}
         {item && <div className='character-equipment-info'>

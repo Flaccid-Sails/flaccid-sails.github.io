@@ -13,9 +13,13 @@ export interface PlayerApiDTO {
     realm: string;
     equippedItemLevel: number;
     estimatedEquippedItemLevel?: number;
+    estimatedCurrentItemLevel?: number;
     itemLevel: number;
     gearScore?: number;
     equippedGearScore?: number;
+    rankedGearScore?: number;
+    rankedEquippedGearScore?: number;
+    rankedEquippedSpec?: string | null;
     class: string;
     rank: number;
     achievementPoints: number;

@@ -302,13 +302,19 @@ function sortLog(a: PlayerDTO, b: PlayerDTO): number {
     return getScore(b) - getScore(a);
 }
 
+export function getGearScore(player: PlayerDTO, equipped = false): number | undefined {
+    const adjusted = equipped ? player.rankedEquippedGearScore : player.rankedGearScore;
+    const legacy = equipped ? player.equippedGearScore : player.gearScore ?? player.equippedGearScore;
+    return adjusted ?? (legacy === undefined ? undefined : Math.round(Math.min(1000, legacy) * 0.82));
+}
+
 export const sortComparers: Record<string, (a: PlayerDTO, b: PlayerDTO, order: 'ASC' | 'DESC') => number> = {
     'LOG': (a, b, order) => {
         const result = sortLog(a, b);
         return order === 'ASC' ? -result : result;
     },
     'GEARSCORE': (a, b, order) => {
-        const result = b.level - a.level || (b.gearScore ?? -1) - (a.gearScore ?? -1);
+        const result = b.level - a.level || (getGearScore(b) ?? -1) - (getGearScore(a) ?? -1);
         return order === 'ASC' ? -result : result;
     },
     'LOGGED IN': (a, b, order) => {

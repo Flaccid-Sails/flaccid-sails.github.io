@@ -1,11 +1,47 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, rename, writeFile } from 'node:fs/promises';
+import { rankedGearScores } from './ranked-gear-score.mjs';
+import { recordEquipment } from './gear-history.mjs';
+import { readGearArchive } from './gear-archive.mjs';
 
+const directory = 'site/public/data/';
+const snapshotPath = directory + 'snapshot.json';
+const characterFile = /^characters\/[a-f0-9]{64}\.json$/;
+
+async function updateRankedScores(snapshot) {
+    if (!snapshot.players?.length || !snapshot.characterIndexFile) return;
+    if (!/^indexes\/[a-f0-9]{64}\.json$/.test(snapshot.characterIndexFile)) throw new Error('Invalid character index.');
+    const index = JSON.parse(await readFile(directory + snapshot.characterIndexFile, 'utf8'));
+    let changed = false;
+    for (const player of snapshot.players) {
+        const profileFile = index[`${player.realm}/${player.name}`];
+        if (!profileFile) continue;
+        if (!characterFile.test(profileFile)) throw new Error('Invalid character data file.');
+        const profile = JSON.parse(await readFile(directory + profileFile, 'utf8'));
+        const values = {
+            ...rankedGearScores(player, { ...profile, gearArchive: await readGearArchive(directory, profile) }, snapshot.parameters?.maxLevel),
+            estimatedCurrentItemLevel: recordEquipment(undefined, profile.equipment)?.maximum,
+        };
+        if (Object.entries(values).every(([key, value]) => value === player[key])) continue;
+        Object.assign(player, values);
+        changed = true;
+    }
+    if (changed) {
+        const next = directory + `snapshot.rank-${process.pid}.json`;
+        await writeFile(next, JSON.stringify(snapshot));
+        await rename(next, snapshotPath);
+    }
+}
+
+let snapshot;
 try {
-    const snapshot = JSON.parse(await readFile('site/public/data/snapshot.json', 'utf8'));
-    if (snapshot.schemaVersion !== 2 || !['demo', 'live'].includes(snapshot.mode))
-        throw new Error('Unsupported guild snapshot.');
-    console.log(`Using the existing ${snapshot.mode} snapshot; no API requests made.`);
+    snapshot = JSON.parse(await readFile(snapshotPath, 'utf8'));
 } catch (error) {
     if (error.code !== 'ENOENT') throw error;
     await import('./generate-demo.mjs');
+}
+if (snapshot) {
+    if (snapshot.schemaVersion !== 2 || !['demo', 'live'].includes(snapshot.mode))
+        throw new Error('Unsupported guild snapshot.');
+    await updateRankedScores(snapshot);
+    console.log(`Using the existing ${snapshot.mode} snapshot; no API requests made.`);
 }

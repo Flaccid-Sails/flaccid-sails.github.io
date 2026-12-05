@@ -229,6 +229,7 @@ export function Leaderboard({
                                     players={globalPlayers}
                                     bosses={dashboardBosses ?? []}
                                     logsAvailable={logsAvailable}
+                                    snapshot={snapshot}
                                     searchText={searchQuery} /></Suspense>
                             )}
                     </>}

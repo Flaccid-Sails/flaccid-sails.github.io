@@ -65,6 +65,10 @@ jobs:
           BLIZZARD_GUILD_ID: '80523'
           BLIZZARD_GUILD_SLUG: the-flaccid-sails
           BLIZZARD_GUILD_NAME: The Flaccid Sails
+          WARCRAFT_LOGS_CLIENT_ID: ${{ secrets.WARCRAFT_LOGS_CLIENT_ID }}
+          WARCRAFT_LOGS_CLIENT_SECRET: ${{ secrets.WARCRAFT_LOGS_CLIENT_SECRET }}
+          WARCRAFT_LOGS_GUILD_ID: ${{ vars.WARCRAFT_LOGS_GUILD_ID }}
+          WARCRAFT_LOGS_ZONE_IDS: ${{ vars.WARCRAFT_LOGS_ZONE_IDS }}
       - name: Save changed Wowhead item levels
         if: >-
           !cancelled() && steps.wowhead-cache.outcome == 'success' &&
