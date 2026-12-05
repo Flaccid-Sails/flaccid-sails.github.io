@@ -2,7 +2,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import type { EquipmentDTO } from '@src/models/EquipmentDTO';
 import type { PlayerDTO } from '@src/models/PlayerDTO';
 import type { TalentBuild } from '@src/models/Talents';
-import { Images } from '@src/utils/images';
+import { Images, imageUrl, itemIcon } from '@src/utils/images';
 import { activeBisSpec, itemGuideRanks } from '@src/utils/bis';
 import { gearRating, projectedEquip } from '@src/utils/gear-rating';
 import { itemSetFor, itemTooltipData, tooltipStats, withGuideMetadata } from '@src/utils/item-tooltip-data';
@@ -71,7 +71,7 @@ export function ItemTooltipContent({ item, label, player, equipment, talentBuild
             {base.map((stat, index) => <p key={index}>{stat}</p>)}
             {item.enchant && <p className='item-attribute'>{item.enchant}</p>}
             {item.sockets.map((socket, index) => <div key={index} className='character-item-socket'>
-                <img src={socket.media || Images.wowIcon} alt='' /><span>{socket.display}</span>
+                <img src={imageUrl(socket.media) || Images.wowIcon} alt='' /><span>{socket.display}</span>
             </div>)}
             {item.socketBonus && <p className='item-attribute'>Socket Bonus: {item.socketBonus}</p>}
             {effects.map(effect => <p key={effect} className='item-attribute'>{effect}</p>)}
@@ -89,7 +89,7 @@ export function ItemTooltipContent({ item, label, player, equipment, talentBuild
             style={{ '--rank-class-color': `var(--${player.class.toLowerCase().replaceAll(' ', '-')}-color)` } as CSSProperties}>
             <h3><span>Specialization</span><span>Pre-Raid</span></h3>
             <ul>{matching.map(match => <li key={match.id} className={match.rank === 1 ? 'rank-first' : undefined}>
-                <span>{icons[match.id] && <img src={`${import.meta.env.BASE_URL}icons/${icons[match.id]}.webp`} alt='' />}{match.name}</span>
+                <span>{icons[match.id] && <img src={itemIcon(icons[match.id])} alt='' />}{match.name}</span>
                 <span>{match.rank}</span>
             </li>)}</ul>
         </section>}

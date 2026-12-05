@@ -1,9 +1,10 @@
-import { CSSProperties, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { CSSProperties, type SyntheticEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Talent, TalentBuild, TalentCatalog, TalentTree } from '@src/models/Talents';
 import { PlayerApiDTO } from '@src/models/PlayerApiDTO';
 import { EventEmitter } from '@src/utils/event-emitter';
 import { loadTalentCatalog, readData } from '@src/utils/data';
 import { isShockadinBuild } from '@src/utils/paladin-build';
+import { Images, itemIcon } from '@src/utils/images';
 import { CloseButton } from '../Button/CloseButton';
 import { HoverElement } from '../Popups/HoverElement';
 import { classPortrait, WindowFrame } from '../Frame/WindowFrame';
@@ -13,8 +14,12 @@ import './specializations.scss';
 
 interface Props { players?: PlayerApiDTO[] }
 const asset = (path: string) => `${import.meta.env.VITE_ARTWORK_BASE_URL}assets/talent-window/${path}`;
-const iconUrl = (name: string) => `${import.meta.env.BASE_URL}icons/${name}.webp`;
 const rankKey = (tree: TalentTree, talent: Talent) => `${tree.name}/${talent.name}`;
+
+function showDefaultIcon(event: SyntheticEvent<HTMLImageElement>) {
+    const image = event.currentTarget;
+    if (image.getAttribute('src') !== Images.wowIcon) image.src = Images.wowIcon;
+}
 
 function TalentDescription({ tree, talent, rank, allRanks = false }: {
     tree: TalentTree; talent: Talent; rank: number; allRanks?: boolean;
@@ -221,7 +226,7 @@ export function SpecializationsDialog({ players }: Props) {
                                     const rows = Math.max(7, ...tree.talents.map(talent => talent.row));
                                     return <section key={tree.name} className='talent-tree' aria-label={`${tree.name} talents`}>
                                         <h2><span className='talent-tree-emblem'>
-                                            <img className='talent-tree-icon' src={iconUrl(tree.icon)} alt='' />
+                                            <img className='talent-tree-icon' src={itemIcon(tree.icon)} onError={showDefaultIcon} alt='' />
                                             <img className='talent-tree-ring' src={asset('headers/talents-main-ring-c60-2x.webp')} alt='' />
                                             <span className='talent-tree-points'>{spent}</span>
                                         </span>{tree.name}</h2>
@@ -245,7 +250,7 @@ export function SpecializationsDialog({ players }: Props) {
                                                             EventEmitter.emit('CLOSE_POPUPS');
                                                             setInspected(inspected?.talent === talent ? undefined : { tree, talent });
                                                         }}>
-                                                        <img className='talent-icon' src={iconUrl(talent.icon)} alt='' />
+                                                        <img className='talent-icon' src={itemIcon(talent.icon)} onError={showDefaultIcon} alt='' />
                                                         <img className='talent-node-frame' src={asset(`talent-frames/talents-node-square-${state}.webp`)} alt='' />
                                                         {rank > 0 && <span className='talent-ranks'>{rank}</span>}
                                                     </button>

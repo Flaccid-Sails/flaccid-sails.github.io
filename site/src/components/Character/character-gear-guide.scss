@@ -75,7 +75,7 @@
     padding-inline: 8px 3px;
     border: 0 solid transparent;
     border-width: 0 7px;
-    border-image: url("../../assets/gear-guide/picker.webp") 0 16 fill / 0 7px stretch;
+    border-image: url("/assets/gear-guide/picker.webp") 0 16 fill / 0 7px stretch;
     color: #ffd675;
     font-size: 13px;
     text-shadow: 1px 1px 2px #000;
@@ -95,15 +95,15 @@
     flex: 0 0 23px;
     height: 23px;
     margin-inline-end: -4px;
-    background: url("../../assets/gear-guide/arrow.webp") center / contain no-repeat;
+    background: url("/assets/gear-guide/arrow.webp") center / contain no-repeat;
 }
 
 .gear-picker summary:hover {
-    border-image-source: url("../../assets/gear-guide/picker-hover.webp");
+    border-image-source: url("/assets/gear-guide/picker-hover.webp");
 }
 
 .gear-picker summary:hover i {
-    background-image: url("../../assets/gear-guide/arrow-hover.webp");
+    background-image: url("/assets/gear-guide/arrow-hover.webp");
 }
 
 .gear-picker[open] {
@@ -111,7 +111,7 @@
 }
 
 .gear-picker[open] summary i {
-    background-image: url("../../assets/gear-guide/arrow-open.webp");
+    background-image: url("/assets/gear-guide/arrow-open.webp");
 }
 
 .gear-picker-options {
@@ -146,7 +146,7 @@
 
 .gear-picker-options button[aria-pressed="true"] {
     padding-right: 17px;
-    background: url("../../assets/gear-guide/check.webp") right center / 14px auto no-repeat;
+    background: url("/assets/gear-guide/check.webp") right center / 14px auto no-repeat;
 }
 
 .gear-guide-current {
@@ -160,7 +160,7 @@
     font-family: inherit;
     text-align: left;
     cursor: var(--wow-cursor), pointer;
-    background: url("../../assets/gear-guide/divider.webp") bottom center / 100% 7px no-repeat;
+    background: url("/assets/gear-guide/divider.webp") bottom center / 100% 7px no-repeat;
 }
 
 .gear-guide-current-label {
@@ -194,16 +194,16 @@
 }
 
 .gear-guide-option {
-    --gear-row: url("../../assets/gear-guide/row.webp");
+    --gear-row: url("/assets/gear-guide/row.webp");
 }
 
 .gear-guide-option:is(:hover, :focus-within) {
-    --gear-row: url("../../assets/gear-guide/row-hover.webp");
+    --gear-row: url("/assets/gear-guide/row-hover.webp");
 }
 
 .gear-guide-option-equipped,
 .gear-guide-option-equipped:is(:hover, :focus-within) {
-    --gear-row: url("../../assets/gear-guide/row-equipped.webp");
+    --gear-row: url("/assets/gear-guide/row-equipped.webp");
 }
 
 .gear-guide-item {

@@ -119,7 +119,7 @@
     padding: 4px 12px;
     border: 0 solid transparent;
     border-inline-width: 7px;
-    border-image: url("../../assets/gear-guide/picker.webp") 0 16 fill / 0 7px stretch;
+    border-image: url("/assets/gear-guide/picker.webp") 0 16 fill / 0 7px stretch;
     color: var(--raid-gold);
     cursor: var(--wow-cursor), pointer;
     list-style: none;
@@ -130,12 +130,12 @@
 .raid-recap-collection > summary::after {
     width: 23px;
     height: 23px;
-    background: url("../../assets/gear-guide/arrow.webp") center / contain no-repeat;
+    background: url("/assets/gear-guide/arrow.webp") center / contain no-repeat;
     content: "";
 }
 
 .raid-recap-collection[open] > summary::after {
-    background-image: url("../../assets/gear-guide/arrow-open.webp");
+    background-image: url("/assets/gear-guide/arrow-open.webp");
 }
 
 .raid-recap-collection > summary span {

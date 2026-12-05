@@ -5,6 +5,7 @@ import { TalentBuild } from '@src/models/Talents';
 import { EventEmitter } from '@src/utils/event-emitter';
 import { readData } from '@src/utils/data';
 import { currentRosterPlayer } from '@src/utils/helpers';
+import { itemIcon } from '@src/utils/images';
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { classPortrait, WindowFrame } from '../Frame/WindowFrame';
 import { useDialogFade } from '../Frame/useDialogFade';
@@ -170,7 +171,7 @@ export function CharacterDialog({ players }: Props) {
                                 aria-expanded={Boolean(guideSelection)} aria-controls='character-stat-panel'
                                 title={guideSelection ? 'Show character statistics' : 'Show gear recommendations'}
                                 onClick={() => setGuideSelection(guideSelection ? undefined : { slot: 'HEAD' })}>
-                                <span className='gear-guide-icon'><img src={`${import.meta.env.BASE_URL}icons/inv_misc_book_09.webp`} alt='' /></span>
+                                <span className='gear-guide-icon'><img src={itemIcon('inv_misc_book_09')} alt='' /></span>
                                 Gear Guide
                             </button> : null}
                             <p>Level {player.level} <span style={{ color: `var(--${classSlug}-color)` }}>{player.class}</span></p>

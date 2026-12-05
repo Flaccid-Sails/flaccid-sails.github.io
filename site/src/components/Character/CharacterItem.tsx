@@ -1,5 +1,5 @@
 import { EquipmentDTO } from '@src/models/EquipmentDTO';
-import { Images } from '@src/utils/images';
+import { Images, imageUrl } from '@src/utils/images';
 import { CSSProperties, lazy, Suspense } from 'react';
 import { HoverElement } from '../Popups/HoverElement';
 import { characterAsset, EquipmentSlot } from './equipment-slots';
@@ -32,7 +32,7 @@ export function CharacterItem({ item, slot, side, tooltipContext, onInspect }: P
     const icon = <>
         {item && <span className='character-equipment-quality' aria-hidden='true' />}
         <img className='character-equipment-icon'
-            src={item ? item.media || Images.wowIcon : characterAsset(`empty-slots/ui-paperdoll-slot-${slot.emptyIcon}.webp`)} alt='' />
+            src={item ? imageUrl(item.media) || Images.wowIcon : characterAsset(`empty-slots/ui-paperdoll-slot-${slot.emptyIcon}.webp`)} alt='' />
     </>;
 
     return <div className={`character-equipment-slot character-equipment-info-${side.toLowerCase()}`}>
@@ -45,7 +45,7 @@ export function CharacterItem({ item, slot, side, tooltipContext, onInspect }: P
                 {item.itemLevel > 0 && <span className='character-equipment-level' aria-label={`Item Level ${item.itemLevel}`}
                     style={{ color: `var(--quality-${item.quality.toLowerCase()}-color)` }}>{item.itemLevel}</span>}
                 {item.sockets.map((socket, index) => <img key={index} className='character-equipment-gem'
-                    src={socket.media || Images.wowIcon} alt={socket.display} title={socket.display} />)}
+                    src={imageUrl(socket.media) || Images.wowIcon} alt={socket.display} title={socket.display} />)}
             </div>
             {item.enchant && <p className='character-equipment-enchant'>{item.enchant}</p>}
         </div>}

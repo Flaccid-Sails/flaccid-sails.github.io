@@ -24,6 +24,12 @@ npm run preview
 
 Source: [Talents Forever](https://talentsforever.com/), [public JSON](https://talentsforever.com/data.json), by Chris Baldwin. Game text and artwork belong to Blizzard Entertainment.
 
+## Asset site
+
+Publish game artwork in `v1/assets/` and icons in `v1/icons/` in [the asset repository](https://github.com/Flaccid-Sails/site-assets). Its existing Pages workflow deploys when a push to `main` changes either directory. Asset updates use that workflow's built-in Pages permissions.
+
+Push new images there before deploying main-site changes that reference them. The production build loads both directories from [the asset site](https://flaccid-sails.github.io/site-assets/) and leaves the images out of its own deployment. Local builds can use the preview copies in `site/public/assets` and `site/public/icons`.
+
 ## Gear guide
 
 The character window's Gear Guide shows ranked pre-raid gear and drop sources by slot and specialization.

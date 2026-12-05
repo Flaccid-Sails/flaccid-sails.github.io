@@ -1,9 +1,10 @@
 import { ReactNode } from 'react';
 import { RaidPullReference, RaidRecapDetails, RaidRecapLeader } from '@src/models/RaidRecap';
+import { itemIcon } from '@src/utils/images';
 
 export function RaidIcon({ icon }: { icon: string }) {
     return <span className='raid-recap-icon'>
-        <img src={`${import.meta.env.BASE_URL}icons/${icon}.webp`} alt='' />
+        <img src={itemIcon(icon)} alt='' />
     </span>;
 }
 

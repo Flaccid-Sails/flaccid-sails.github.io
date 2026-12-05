@@ -13,6 +13,9 @@ on:
 permissions:
   contents: read
 
+env:
+  ARTWORK_BASE_URL: https://flaccid-sails.github.io/site-assets/v1/
+
 concurrency:
   group: github-pages
   cancel-in-progress: false
@@ -38,7 +41,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Recheck Forever talents
-        run: npm run data:refresh
+        run: node scripts/refresh-talents.mjs
       - name: Verify the data pipeline
         run: npm test
       - name: Restore the previous guild snapshot
@@ -92,14 +95,12 @@ jobs:
         run: node scripts/deployment-plan.mjs
         env:
           SITE_BASE_PATH: ${{ steps.pages.outputs.base_path }}/
-          ARTWORK_BASE_URL: https://flaccid-sails.github.io/site-assets/v1/
           FORCE_DEPLOY: ${{ inputs.force_deploy == true }}
       - name: Build the live site with static JSON
         if: steps.changes.outputs.deploy == 'true'
         run: npm run build
         env:
           SITE_BASE_PATH: ${{ steps.pages.outputs.base_path }}/
-          ARTWORK_BASE_URL: https://flaccid-sails.github.io/site-assets/v1/
       - name: Commit the successful talent check to main
         shell: bash
         run: bash scripts/save-talents.sh

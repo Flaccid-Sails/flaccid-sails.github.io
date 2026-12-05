@@ -166,9 +166,9 @@
     width: 32px;
     height: 40px;
     border: 5px solid transparent;
-    border-image: url('/src/assets/log-progress/microbutton-frame.webp') 5 / 5px stretch;
+    border-image: url('/assets/log-progress/microbutton-frame.webp') 5 / 5px stretch;
     background-color: #11100e;
-    background-image: url('/src/assets/log-progress/journal-up.webp');
+    background-image: url('/assets/log-progress/journal-up.webp');
     background-size: 36px auto;
     background-origin: border-box;
     background-clip: padding-box;
@@ -176,11 +176,11 @@
 
 .player-log-progress-button:hover,
 .player-log-progress-button:focus-visible {
-    background-image: url('/src/assets/log-progress/journal-hover.webp');
+    background-image: url('/assets/log-progress/journal-hover.webp');
 }
 
 .player-log-progress-button:active {
-    background-image: url('/src/assets/log-progress/journal-down.webp');
+    background-image: url('/assets/log-progress/journal-down.webp');
 }
 
 .player-action:hover:not(:disabled),

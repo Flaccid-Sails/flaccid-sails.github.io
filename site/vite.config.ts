@@ -10,7 +10,7 @@ export default defineConfig({
     define: { 'import.meta.env.VITE_ARTWORK_BASE_URL': JSON.stringify(artworkBase || base) },
     experimental: {
         renderBuiltUrl(filename, { type }) {
-            if (artworkBase && type === 'public' && filename.startsWith('assets/'))
+            if (artworkBase && type === 'public' && /^(assets|icons)\//.test(filename))
                 return new URL(filename, artworkBase).href;
         },
     },

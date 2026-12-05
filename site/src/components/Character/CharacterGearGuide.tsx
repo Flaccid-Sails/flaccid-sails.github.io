@@ -2,6 +2,7 @@ import { useId, useRef, useState } from 'react';
 import { EquipmentDTO } from '@src/models/EquipmentDTO';
 import { PlayerDTO } from '@src/models/PlayerDTO';
 import { TalentBuild } from '@src/models/Talents';
+import { imageUrl, itemIcon } from '@src/utils/images';
 import {
     activeBisSpec, BisItem, bisGuidesFor, bisList, compareGearToGuide, isTwoHanded,
 } from '@src/utils/bis';
@@ -10,7 +11,6 @@ import { CharacterItemTooltip } from './CharacterItem';
 import type { TooltipContext } from './ItemTooltipContent';
 import { characterAsset, leftEquipmentSlots, rightEquipmentSlots, weaponEquipmentSlots } from './equipment-slots';
 
-const localIcon = (name: string) => `${import.meta.env.BASE_URL}icons/${name}.webp`;
 const qualities = ['poor', 'common', 'uncommon', 'rare', 'epic', 'legendary'];
 
 interface PickerChoice { value: string; label: string }
@@ -69,7 +69,7 @@ function GearOption({ item, equipped, empty, slot, label, context, onInspect }: 
     const fallback = characterAsset(`empty-slots/ui-paperdoll-slot-${empty}.webp`);
     const candidate: EquipmentDTO = {
         id: item.id, name: item.name, slot, quality: qualities[item.quality]?.toUpperCase() ?? 'COMMON',
-        media: item.icon ? localIcon(item.icon) : fallback, itemLevel: -1,
+        media: item.icon ? itemIcon(item.icon) : fallback, itemLevel: -1,
         itemClass: '', itemSubclass: '', inventoryType: '', stats: [], requirements: [], spells: [], bonusStats: [], sockets: [],
     };
     return <li className={`gear-guide-option${equipped ? ' gear-guide-option-equipped' : ''}`}>
@@ -134,7 +134,7 @@ export function CharacterGearGuide({ player, equipment, talentBuilds, selection,
         {currentItem && <HoverElement side='LEFT' hoverWithin focusWithin
             content={() => <CharacterItemTooltip {...tooltipContext} item={currentItem} label={label} />}>
             <button type='button' className='gear-guide-current' aria-haspopup='dialog' onClick={() => onInspect(currentItem, label)}>
-                <span className='gear-guide-icon'><img src={currentItem.media || characterAsset(`empty-slots/ui-paperdoll-slot-${empty}.webp`)} alt='' /></span>
+                <span className='gear-guide-icon'><img src={imageUrl(currentItem.media) || characterAsset(`empty-slots/ui-paperdoll-slot-${empty}.webp`)} alt='' /></span>
                 <span>
                     <small className='gear-guide-current-label'>{row.rank ? `Equipped · Rank ${row.rank}` : 'Equipped'}</small>
                     <strong className={`gear-guide-${currentItem.quality.toLowerCase()}`}>{currentItem.name}</strong>

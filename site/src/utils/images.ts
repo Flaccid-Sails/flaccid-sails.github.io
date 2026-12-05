@@ -1,3 +1,11 @@
+export function itemIcon(name: string) {
+    return `${import.meta.env.VITE_ARTWORK_BASE_URL}icons/${name}.webp`;
+}
+
+export function imageUrl(path = '') {
+    return /^\/?icons\//.test(path) ? import.meta.env.VITE_ARTWORK_BASE_URL + path.replace(/^\//, '') : path;
+}
+
 export class Images {
     public static readonly logo = import.meta.env.BASE_URL + 'logo.gif';
     public static readonly wowIcon = import.meta.env.VITE_ARTWORK_BASE_URL + 'assets/wow-icon.webp';
