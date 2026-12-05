@@ -57,6 +57,7 @@
 .item-tooltip-score { color: #309dff; }
 .item-attribute,
 .item-set-bonuses .is-active { color: #1eff00; }
+.item-attribute:not(.item-use-effect) + .item-use-effect { margin-top: 6px; }
 
 .item-set-bonuses {
     margin-block: 8px;

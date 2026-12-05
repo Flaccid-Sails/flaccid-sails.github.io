@@ -5,7 +5,7 @@ import type { TalentBuild } from '@src/models/Talents';
 import { Images, imageUrl, itemIcon } from '@src/utils/images';
 import { activeBisSpec, itemGuideRanks } from '@src/utils/bis';
 import { gearRating, projectedEquip } from '@src/utils/gear-rating';
-import { itemSetFor, itemTooltipData, tooltipStats, withGuideMetadata } from '@src/utils/item-tooltip-data';
+import { itemSetFor, itemTooltipData, tooltipStats, withGuideMetadata, withObservedTooltip } from '@src/utils/item-tooltip-data';
 import { transmogName } from '@src/utils/item-text';
 import specIcons from '@src/data/spec-icons.json';
 
@@ -37,7 +37,7 @@ function ItemSetBonuses({ item, equipment }: Pick<ItemTooltipProps, 'item' | 'eq
 export function ItemTooltipContent({ item, label, player, equipment, talentBuilds, guideSpec }: ItemTooltipProps) {
     const data = itemTooltipData(item.id);
     const transmog = transmogName(item.transmog);
-    const { base, effects } = tooltipStats(item);
+    const { base, effects } = tooltipStats(guideSpec ? withObservedTooltip(item) : item);
     const matching = itemGuideRanks(player.class, item.id);
     const icons: Record<string, string> = specIcons;
     const projected = guideSpec ? projectedEquip(withGuideMetadata(item), equipment) : undefined;
@@ -48,6 +48,7 @@ export function ItemTooltipContent({ item, label, player, equipment, talentBuild
         : data?.binding?.startsWith('Binds when') ? 'Soulbound' : data?.binding);
     const itemLevel = item.itemLevel > 0 ? item.itemLevel : data?.level;
     const armor = item.armor ?? data?.armor;
+    const inventory = item.inventoryType || data?.inventory || label;
     const subtype = item.itemSubclass && item.itemSubclass !== 'Miscellaneous' ? item.itemSubclass : data?.type;
     const requirements = [...new Set([...item.requirements,
         data?.requiresLevel ? `Requires Level ${data.requiresLevel}` : '',
@@ -61,7 +62,7 @@ export function ItemTooltipContent({ item, label, player, equipment, talentBuild
             {transmog && <div className='item-transmog'><p>Transmogrified to:</p><p>{transmog}</p></div>}
             {binding && <p>{binding}</p>}
             {data?.unique && <p>{data.unique}</p>}
-            <div className='character-item-type'><span>{label}</span>{subtype && <span>{subtype}</span>}</div>
+            <div className='character-item-type'><span>{inventory}</span>{subtype && <span>{subtype}</span>}</div>
             {Boolean(armor) && <p>{armor} Armor</p>}
             {base.map((stat, index) => <p key={index}>{stat}</p>)}
             {item.enchant && <p className='item-attribute'>{item.enchant}</p>}
@@ -69,7 +70,9 @@ export function ItemTooltipContent({ item, label, player, equipment, talentBuild
                 <img src={imageUrl(socket.media) || Images.wowIcon} alt='' /><span>{socket.display}</span>
             </div>)}
             {item.socketBonus && <p className='item-attribute'>Socket Bonus: {item.socketBonus}</p>}
-            {effects.map(effect => <p key={effect} className='item-attribute'>{effect}</p>)}
+            {effects.map(effect => <p key={effect} className={effect.startsWith('Use:') ? 'item-attribute item-use-effect' : 'item-attribute'}>
+                {effect}
+            </p>)}
             <ItemSetBonuses item={item} equipment={equipment} />
             {item.durability && <p>{item.durability}</p>}
             {requirements.map(requirement => <p key={requirement}>{requirement}</p>)}

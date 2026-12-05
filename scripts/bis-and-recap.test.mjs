@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { activeBisSpec, bisGuidesFor, bisList, compareGearToGuide, itemGuideRanks } from '../site/src/utils/bis.ts';
 import { gearRating, projectedEquip } from '../site/src/utils/gear-rating.ts';
-import { itemSetFor, tooltipStats } from '../site/src/utils/item-tooltip-data.ts';
+import { itemSetFor, itemTooltipData, tooltipStats } from '../site/src/utils/item-tooltip-data.ts';
 import { cleanTransmogDisplay, transmogName } from '../site/src/utils/item-text.ts';
 import { collectRaidRecap } from './warcraft-logs-recap.mjs';
 import { rankedGearScore, rankedGearScores, recordObservedGear } from './ranked-gear-score.mjs';
@@ -96,6 +96,37 @@ test('tooltips put matching passive spell damage and healing bonuses on one line
     assert.deepEqual(tooltipStats({ ...item, stats: ['+68 Spell Damage', '+68 Healing Power'] }).effects, [both]);
     const unequalHealing = healing.replace('68', '136');
     assert.deepEqual(tooltipStats({ ...item, spells: [damage, unequalHealing] }).effects, [damage, unequalHealing]);
+});
+
+test('tooltips retain scoped crit and show an item use and its cooldown once', () => {
+    const item = { id: 13965, stats: [], spells: [], bonusStats: [] };
+    const scopedCrit = 'Equip: Improves your chance to get a Critical Strike with Melee and Ranged attacks by 1.0%.';
+    const use = 'Use: Marks your target, increasing your Critical Strike chance against them by 5% for 20 sec. This effect is doubled against Orcs and Ogres.';
+    const lines = [scopedCrit, `${use} (5 Min Cooldown)`];
+    assert.equal(itemTooltipData(item.id).unique, 'Unique-Equipped');
+    assert.deepEqual(tooltipStats(item).effects, lines);
+    assert.deepEqual(tooltipStats({ ...item, stats: ['+10 Crit'], spells: [scopedCrit, use, lines[1]] }).effects, lines);
+
+    const eye = tooltipStats({ ...item, id: 13968 }).effects;
+    assert.equal(eye.length, 2);
+    assert.match(eye[0], /with Spells by 1\.0%/);
+    assert.match(eye[1], /Spell Hit.*\(5 Min Cooldown\)$/);
+});
+
+test('tooltips preserve native roll ranges, conditional bonuses, and resolved guide effects', () => {
+    const guide = id => tooltipStats({ id, stats: [], spells: [], bonusStats: [] }).effects;
+    assert.equal(guide(13285).length, 1);
+    assert.match(guide(13285)[0], /53 to 159 damage/);
+    assert.equal(guide(23201).length, 1);
+    assert.match(guide(23201)[0], /23 to 28/);
+    assert.deepEqual(guide(19120).filter(line => /Attack Power/.test(line)),
+        ['Equip: +14 Attack Power. This effect is tripled in Forest and Grassland areas.']);
+    assert.deepEqual(guide(270225).filter(line => /damage and healing/.test(line)),
+        ['Equip: Increases damage and healing done by magical spells and effects by up to 8. This effect is tripled in Forest and Grassland areas.']);
+    assert.match(guide(276337).find(line => line.startsWith('Use:')), /within 15 yds.*\(5 Min Cooldown\)$/);
+    assert.match(guide(274152)[0], /within 15 yds.*\(5 Min Cooldown\)$/);
+    assert.match(guide(274615)[0], /up to 19.*\(6 Min Cooldown\)$/);
+    for (const id of [4696, 6622, 6681, 10455]) assert.doesNotMatch(guide(id).join('\n'), /\$[a-z{]/i);
 });
 
 test('item level earns three quarters of the available credit, with the remaining quarter earned through the BiS guide', () => {

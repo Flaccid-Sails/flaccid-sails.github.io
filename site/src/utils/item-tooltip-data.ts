@@ -1,5 +1,6 @@
 import type { EquipmentDTO } from '../models/EquipmentDTO.ts';
 import catalog from '../data/item-tooltips.json' with { type: 'json' };
+import clientTooltips from '../data/item-tooltip-client.json' with { type: 'json' };
 
 interface ItemMetadata {
     level?: number;
@@ -26,7 +27,29 @@ interface ItemSet {
 }
 
 const { items, sets } = catalog as unknown as { items: Record<string, ItemMetadata>; sets: Record<string, ItemSet> };
-export const itemTooltipData = (id: number) => items[id];
+interface ClientItemMetadata {
+    unique?: string;
+    cooldown?: number;
+    spells?: string[];
+    stats?: string[];
+    resolvedEffects?: Record<string, string>;
+}
+
+const clientItems: Record<string, ClientItemMetadata> = clientTooltips.items;
+
+declare const __OBSERVED_ITEM_TOOLTIPS__: Record<number, Pick<EquipmentDTO, 'name' | 'stats' | 'spells'>>;
+
+export function withObservedTooltip(item: EquipmentDTO): EquipmentDTO {
+    const observed = __OBSERVED_ITEM_TOOLTIPS__[item.id];
+    if (observed?.name !== item.name) return item;
+    return { ...item, stats: observed.stats, spells: observed.spells };
+}
+
+export function itemTooltipData(id: number) {
+    const data = items[id];
+    const unique = clientItems[id]?.unique;
+    return unique ? { ...data, unique } : data;
+}
 
 export function withGuideMetadata(item: EquipmentDTO): EquipmentDTO {
     const data = itemTooltipData(item.id);
@@ -55,6 +78,47 @@ const alias: Record<string, string> = {
     'mana per 5 sec': 'mp5', 'block value': 'block_value', 'block rating': 'block_rating',
 };
 
+const cooldownSuffix = /\s*\((?:\d+(?:\.\d+)?\s+(?:Hr|Min|Sec)\s*)+Cooldown\)$/i;
+const namedItemEffect = /^(?:equip|onhit|use)_\d+$/;
+
+function effectKey(text: string) {
+    return text.toLowerCase().replace(cooldownSuffix, '').replace(/\s+/g, ' ').trim().replace(/\.$/, '');
+}
+
+function effectTemplate(text: string) {
+    return effectKey(text).replace(/\$[a-z]\d*|\d+(?:\.\d+)?(?:\s+(?:to|[-–])\s+\d+(?:\.\d+)?)?/g, '#');
+}
+
+function addCooldown(effect: string, seconds?: number) {
+    if (!seconds || !/^Use:\s/i.test(effect) || cooldownSuffix.test(effect)) return effect;
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor(seconds % 3600 / 60);
+    const remainder = seconds % 60;
+    const time = [hours && `${hours} Hr`, minutes && `${minutes} Min`, remainder && `${remainder} Sec`]
+        .filter(Boolean).join(' ');
+    return `${effect} (${time} Cooldown)`;
+}
+
+function uniqueEffects(lines: string[]) {
+    const effects = new Map<string, string>();
+    for (const raw of lines) {
+        const line = raw.trim().replace(/\s+/g, ' ');
+        if (!line) continue;
+        const key = effectKey(line);
+        const previous = effects.get(key);
+        if (!previous || (!cooldownSuffix.test(previous) && cooldownSuffix.test(line))) effects.set(key, line);
+    }
+    return [...effects.values()];
+}
+
+function nativeCoversStat(key: string, effect: string) {
+    if (key === 'attack_power') return /^Equip:\s*\+\d+ Attack Power\b/i.test(effect);
+    const spellStat = effect.match(/^Equip:\s*Increases (damage and healing|damage|healing) done by (?:magical )?spells and effects by up to \d/i)?.[1]?.toLowerCase();
+    return (key === 'spell_damage' && spellStat?.includes('damage'))
+        || (key === 'spell_healing' && spellStat?.includes('healing'))
+        || (key === 'spell_power' && spellStat === 'damage and healing');
+}
+
 function combineSpellBonuses(effects: string[]) {
     const damage = new Set<number>();
     const healing = new Set<number>();
@@ -79,21 +143,40 @@ function combineSpellBonuses(effects: string[]) {
 
 export function tooltipStats(item: EquipmentDTO) {
     const data = itemTooltipData(item.id);
+    const client = clientItems[item.id];
     const base: string[] = [];
-    const effects = new Set<string>();
-    for (const stat of item.stats) {
+    const statEffects = new Map<string, string>();
+    const nativeLines = [...(item.spells.length ? item.spells : client?.spells ?? [])];
+    for (const stat of item.stats.length ? item.stats : client?.stats ?? []) {
         const name = stat.match(/^[+-]?[\d.]+%?\s+([^.;]+?)[.]?$/)?.[1]?.toLowerCase();
         const key = name && alias[name];
         if (key) {
-            effects.add(data?.effects?.[key] ?? `Equip: ${stat}`);
-        } else if (/^(?:equip|use|chance on hit):/i.test(stat)) effects.add(stat);
+            const statLine = key === 'crit' ? data?.effects?.crit_text ?? data?.effects?.crit : data?.effects?.[key];
+            statEffects.set(key, key === 'attack_power' ? `Equip: ${stat.replace(/\.$/, '')}.` : statLine ?? `Equip: ${stat}`);
+        } else if (/^(?:equip|use|chance on hit):/i.test(stat)) nativeLines.push(stat);
         else base.push(stat);
     }
+
+    const native = uniqueEffects(nativeLines).map(line => addCooldown(line, client?.cooldown));
+    const nativeKeys = new Set(native.map(effectKey));
+    const nativeTemplates = native.map(effectTemplate);
+    const catalogEffects = Object.entries({ ...data?.effects, ...client?.resolvedEffects });
+    const supplements = catalogEffects.flatMap(([key, line]) => {
+        if (statEffects.has(key) || nativeKeys.has(effectKey(line))) return [];
+        if (key === 'crit' && data?.effects?.crit_text) return [];
+        if (native.some(effect => nativeCoversStat(key, effect))) return [];
+        if (namedItemEffect.test(key)) {
+            const template = effectTemplate(line);
+            if (nativeTemplates.filter(value => value === template).length === 1 &&
+                catalogEffects.filter(([field, text]) => namedItemEffect.test(field) && effectTemplate(text) === template).length === 1) return [];
+        }
+        return [addCooldown(line, key === 'use_1' ? client?.cooldown : undefined)];
+    });
     const catalogBase = [data?.damage, data?.speed && `Speed ${data.speed.toFixed(2)}`,
-        data?.dps && `(${data.dps} damage per second)`, ...(data?.stats ?? [])];
+    data?.dps && `(${data.dps} damage per second)`, ...(data?.stats ?? [])];
     const bonuses = item.bonusStats.filter(Boolean).map(text => `Equip: ${/^[+-]/.test(text) ? text : '+' + text}`);
     return {
         base: base.length ? base : catalogBase.filter((line): line is string => Boolean(line)),
-        effects: combineSpellBonuses([...effects, ...Object.values(data?.effects ?? {}), ...item.spells, ...bonuses]),
+        effects: uniqueEffects(combineSpellBonuses([...statEffects.values(), ...supplements, ...native, ...bonuses])),
     };
 }

@@ -81,6 +81,21 @@ jobs:
         with:
           path: .cache/wowhead-forever
           key: forever-wowhead-items-v1-${{ hashFiles('.cache/wowhead-forever/*.json') }}
+      - name: Restore Forever tooltip data
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: .cache/forever-tooltip-data
+          key: forever-tooltip-data-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: forever-tooltip-data-v1-
+      - name: Refresh Forever tooltip data
+        id: tooltip-refresh
+        run: python3 scripts/import-tooltip-client-data.py --refresh-cache .cache/forever-tooltip-data
+      - name: Save verified Forever tooltip data
+        if: steps.tooltip-refresh.outputs.cache_updated == 'true'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: .cache/forever-tooltip-data
+          key: forever-tooltip-data-v1-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Configure Pages
         id: pages
         uses: actions/configure-pages@v6.0.0

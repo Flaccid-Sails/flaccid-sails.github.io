@@ -1,13 +1,47 @@
-import { defineConfig } from 'vite';
+import { readFile } from 'node:fs/promises';
+import { defineConfig, type UserConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath, URL } from 'node:url';
+import type { EquipmentDTO } from './src/models/EquipmentDTO.ts';
 
 const base = process.env.SITE_BASE_PATH || '/';
 const artworkBase = process.env.ARTWORK_BASE_URL;
+const snapshotDirectory = new URL('./public/data/', import.meta.url);
 
-export default defineConfig({
+type ObservedTooltip = Pick<EquipmentDTO, 'name' | 'stats' | 'spells'>;
+
+async function readObservedTooltips() {
+    const snapshotText = await readFile(new URL('snapshot.json', snapshotDirectory), 'utf8').catch(error => {
+        if (error.code === 'ENOENT') return undefined;
+        throw error;
+    });
+    if (!snapshotText) return {};
+    const snapshot = JSON.parse(snapshotText);
+    if (snapshot.mode !== 'live') return {};
+    if (!/^indexes\/[a-f0-9]{64}\.json$/.test(snapshot.characterIndexFile)) throw new Error('Invalid character index.');
+
+    const index: Record<string, string> = JSON.parse(await readFile(new URL(snapshot.characterIndexFile, snapshotDirectory), 'utf8'));
+    const profiles = await Promise.all([...new Set(Object.values(index))].sort().map(async path => {
+        if (!/^characters\/[a-f0-9]{64}\.json$/.test(path)) throw new Error('Invalid character data file.');
+        return JSON.parse(await readFile(new URL(path, snapshotDirectory), 'utf8')) as { fetchedAt?: number; equipment?: EquipmentDTO[] };
+    }));
+
+    const tooltips: Record<number, ObservedTooltip> = {};
+    for (const profile of profiles.sort((a, b) => (b.fetchedAt ?? 0) - (a.fetchedAt ?? 0))) {
+        for (const item of profile.equipment ?? []) {
+            if (!item.spells?.length || item.bonusIds?.length || tooltips[item.id]) continue;
+            tooltips[item.id] = { name: item.name, stats: item.stats ?? [], spells: item.spells };
+        }
+    }
+    return tooltips;
+}
+
+export default defineConfig(async (): Promise<UserConfig> => ({
     base,
-    define: { 'import.meta.env.VITE_ARTWORK_BASE_URL': JSON.stringify(artworkBase || base) },
+    define: {
+        'import.meta.env.VITE_ARTWORK_BASE_URL': JSON.stringify(artworkBase || base),
+        __OBSERVED_ITEM_TOOLTIPS__: JSON.stringify(await readObservedTooltips()),
+    },
     experimental: {
         renderBuiltUrl(filename, { type }) {
             if (artworkBase && type === 'public' && /^(assets|icons)\//.test(filename))
@@ -16,4 +50,4 @@ export default defineConfig({
     },
     plugins: [react()],
     resolve: { alias: { '@src': fileURLToPath(new URL('./src', import.meta.url)) } },
-});
+}));

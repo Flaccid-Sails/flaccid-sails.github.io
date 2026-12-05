@@ -5,6 +5,7 @@ site-assets/
 site/public/data/
 .cache/site-deployment/
 .cache/wowhead-forever/
+.cache/forever-tooltip-data/
 .env
 .env.*
 !.env.example
