@@ -25,6 +25,9 @@ CONVERTER_URL = "https://github.com/Marlamin/DBC2CSV/releases/download/v1.0.11/R
 CONVERTER_HASH = "aeebf3dc2e6509d0655420a0a6b2fd7fb2dd2adb330673d7f566c5a04f863c47"
 TABLES = {"ItemSparse": 1572924, "ItemEffect": 969941, "ItemXItemEffect": 3177687, "SpellCooldowns": 1139924}
 BUILD_VERSION = r"\d+\.\d+\.\d+\.\d+"
+SPELL_DATABASE_URL = "https://raw.githubusercontent.com/wowsims/forever/master/assets/database/"
+# Stat indices in the Forever simulator's item database.
+SPELL_STAT_FIELDS = {"spell_healing": "4", "spell_damage": "5"}
 
 SPELL_TOKENS = {
     "4696": {"$o1": "2394"},
@@ -71,8 +74,45 @@ def observed_tooltips(directory, items):
     return observed
 
 
-def build_tooltips(exports, catalog, character_data=None, fallback=None):
+def load_spell_stats(paths):
+    indexed = {}
+    for path in paths:
+        items = json.loads(path.read_bytes())["items"]
+        if not items:
+            raise ValueError(f"Empty Forever spell stat reference: {path.name}")
+        indexed.update((str(item["id"]), item) for item in items)
+    return indexed
+
+
+def resolve_spell_stats(guide, item, reference):
+    effects = guide.get("effects", {})
+    fields = {key: key for key in SPELL_STAT_FIELDS if key in effects}
+    if len(fields) == 1 and "spell_power" in effects:
+        missing = next(key for key in SPELL_STAT_FIELDS if key not in fields)
+        fields[missing] = "spell_power"
+    if len(fields) != 2:
+        return None
+    if not item or not reference or item["Display_lang"] != reference.get("name"):
+        return None
+    base = reference.get("scalingOptions", {}).get("0", {})
+    if guide.get("level") != base.get("ilvl") or str(base.get("ilvl")) != item["ItemLevel"]:
+        return None
+
+    corrected = {}
+    for key, field in fields.items():
+        value = base.get("stats", {}).get(SPELL_STAT_FIELDS[key])
+        if type(value) is not int or value <= 0:
+            return None
+        kind = key.removeprefix("spell_")
+        line = f"Equip: Increases {kind} done by magical spells and effects by up to {value}."
+        if line != effects[field]:
+            corrected[field] = line
+    return corrected
+
+
+def build_tooltips(exports, catalog, character_data=None, fallback=None, spell_stats=None):
     fallback = fallback or {}
+    spell_stats = spell_stats or {}
     items = {row["ID"]: row for row in csv_rows(exports, "ItemSparse") if row["ID"] in catalog}
     effects = {row["ID"]: row for row in csv_rows(exports, "ItemEffect") if row["TriggerType"] == "0"}
     spell_cooldowns = {row["SpellID"]: row for row in csv_rows(exports, "SpellCooldowns") if row["DifficultyID"] == "0"}
@@ -102,6 +142,12 @@ def build_tooltips(exports, catalog, character_data=None, fallback=None):
                 resolved = resolved.replace(token, value)
             if resolved != text:
                 record.setdefault("resolvedEffects", {})[field] = resolved
+        corrections = resolve_spell_stats(catalog[key], item, spell_stats.get(key))
+        if corrections is None:
+            corrections = {field: text for field, text in previous.get("resolvedEffects", {}).items()
+                           if field in (*SPELL_STAT_FIELDS, "spell_power") and field in catalog[key].get("effects", {})}
+        if corrections:
+            record.setdefault("resolvedEffects", {}).update(corrections)
         uses = item_uses.get(key, [])
         if len(uses) == 1 and "use_1" in catalog[key].get("effects", {}):
             effect = uses[0]
@@ -229,7 +275,13 @@ def refresh(cache, catalog_bytes, output):
     with TemporaryDirectory(dir=cache) as temporary:
         work = Path(temporary)
         inputs, table_dir = convert_tables(cache, work, source)
-        items = build_tooltips(inputs, json.loads(catalog_bytes)["items"], fallback=active["items"])
+        references = [work / name for name in ("db.json", "leftover_db.json")]
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            tasks = [pool.submit(download, SPELL_DATABASE_URL + path.name, path) for path in references]
+            for task in tasks:
+                task.result()
+        items = build_tooltips(inputs, json.loads(catalog_bytes)["items"], fallback=active["items"],
+                               spell_stats=load_spell_stats(references))
         changed = items != active["items"]
         if changed:
             active = {"build": source["build"], "items": items}
@@ -256,12 +308,13 @@ def main():
     parser.add_argument("exports", type=Path, nargs="?")
     parser.add_argument("--build")
     parser.add_argument("--character-data", type=Path)
+    parser.add_argument("--spell-stat-data", type=Path, action="append", default=[])
     parser.add_argument("--refresh-cache", type=Path)
     parser.add_argument("--output", type=Path, default=OUTPUT)
     args = parser.parse_args()
     catalog_bytes = CATALOG.read_bytes()
     if args.refresh_cache:
-        if args.exports or args.build or args.character_data:
+        if args.exports or args.build or args.character_data or args.spell_stat_data:
             parser.error("--refresh-cache uses the current live game tables")
         try:
             updated = refresh(args.refresh_cache, catalog_bytes, args.output)
@@ -274,7 +327,8 @@ def main():
         return
     if not args.exports or not args.build:
         parser.error("provide CSV exports and --build, or use --refresh-cache")
-    details = build_tooltips(args.exports, json.loads(catalog_bytes)["items"], args.character_data)
+    details = build_tooltips(args.exports, json.loads(catalog_bytes)["items"], args.character_data,
+                             spell_stats=load_spell_stats(args.spell_stat_data))
     write_tooltips(args.output, {"build": args.build, "items": details})
     print(f"Imported client tooltip metadata for {len(details)} items from {args.build}.")
 

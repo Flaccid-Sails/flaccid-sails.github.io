@@ -111,34 +111,52 @@ function uniqueEffects(lines: string[]) {
     return [...effects.values()];
 }
 
+function spellBonuses(effect: string) {
+    const pair = effect.match(/^Equip:\s*Increases (?<first>damage|healing) done by up to (?<amount>\d+(?:\.\d+)?) and (?<second>damage|healing) done by up to (?<otherAmount>\d+(?:\.\d+)?) for all magical spells and effects\.?$/i)?.groups;
+    if (pair && pair.first.toLowerCase() !== pair.second.toLowerCase()) {
+        const damageFirst = pair.first.toLowerCase() === 'damage';
+        return { damage: Number(damageFirst ? pair.amount : pair.otherAmount), healing: Number(damageFirst ? pair.otherAmount : pair.amount) };
+    }
+
+    const bonus = effect.match(/^(?:Equip:\s*)?Increases (?<kind>damage and healing|damage|healing) done by (?:magical )?spells and effects by up to (?<amount>\d+(?:\.\d+)?)\.?$/i)?.groups
+        ?? effect.match(/^Equip:\s*\+(?<amount>\d+(?:\.\d+)?) (?<kind>spell damage|healing power|spell power)\.?$/i)?.groups;
+    if (!bonus) return undefined;
+    const kind = bonus.kind.toLowerCase();
+    const amount = Number(bonus.amount);
+    return {
+        damage: kind === 'healing' || kind === 'healing power' ? undefined : amount,
+        healing: kind === 'damage' || kind === 'spell damage' ? undefined : amount,
+    };
+}
+
+function coversSpellStat(key: string, damage: boolean, healing: boolean) {
+    return (key === 'spell_damage' && damage) || (key === 'spell_healing' && healing) || (key === 'spell_power' && damage && healing);
+}
+
 function nativeCoversStat(key: string, effect: string) {
     if (key === 'attack_power') return /^Equip:\s*\+\d+ Attack Power\b/i.test(effect);
-    const spellStat = effect.match(/^Equip:\s*Increases (damage and healing|damage|healing) done by (?:magical )?spells and effects by up to \d/i)?.[1]?.toLowerCase();
-    return (key === 'spell_damage' && spellStat?.includes('damage'))
-        || (key === 'spell_healing' && spellStat?.includes('healing'))
-        || (key === 'spell_power' && spellStat === 'damage and healing');
+    if (!['spell_damage', 'spell_healing', 'spell_power'].includes(key)) return false;
+    const flat = spellBonuses(effect);
+    if (flat) return coversSpellStat(key, flat.damage !== undefined, flat.healing !== undefined);
+
+    const conditional = effect.match(/^Equip:\s*Increases (damage and healing|damage|healing) done by (?:magical )?spells and effects by up to \d/i)?.[1]?.toLowerCase();
+    return coversSpellStat(key, conditional?.includes('damage') ?? false, conditional?.includes('healing') ?? false);
 }
 
 function combineSpellBonuses(effects: string[]) {
-    const damage = new Set<number>();
-    const healing = new Set<number>();
-    const amounts = effects.map(effect => {
-        const bonus = effect.match(/^(?:Equip:\s*)?Increases (?<kind>damage and healing|damage|healing) done by (?:magical )?spells and effects by up to (?<amount>\d+(?:\.\d+)?)\.?$/i)?.groups
-            ?? effect.match(/^Equip:\s*\+(?<amount>\d+(?:\.\d+)?) (?<kind>spell damage|healing power|spell power)\.?$/i)?.groups;
-        if (!bonus) return undefined;
-        const kind = bonus.kind.toLowerCase();
-        const amount = Number(bonus.amount);
-        if (kind !== 'healing' && kind !== 'healing power') damage.add(amount);
-        if (kind !== 'damage' && kind !== 'spell damage') healing.add(amount);
-        return amount;
-    });
-
-    return [...new Set(effects.map((effect, index) => {
-        const amount = amounts[index];
-        return amount !== undefined && damage.has(amount) && healing.has(amount)
-            ? `Equip: Increases damage and healing done by magical spells and effects by up to ${amount}.`
-            : effect;
-    }))];
+    const bonuses = effects.map(spellBonuses);
+    const damage = new Set(bonuses.flatMap(bonus => bonus?.damage ?? []));
+    const healing = new Set(bonuses.flatMap(bonus => bonus?.healing ?? []));
+    // Merge a single flat bonus for each stat. Ambiguous overlapping amounts can
+    // represent separate effects and require a verified source to reconcile.
+    if (damage.size !== 1 || healing.size !== 1) return effects;
+    const [damageAmount] = damage;
+    const [healingAmount] = healing;
+    const combined = damageAmount === healingAmount
+        ? `Equip: Increases damage and healing done by magical spells and effects by up to ${damageAmount}.`
+        : `Equip: Increases healing done by up to ${healingAmount} and damage done by up to ${damageAmount} for all magical spells and effects.`;
+    const first = bonuses.findIndex(Boolean);
+    return effects.flatMap((effect, index) => index === first ? [combined] : bonuses[index] ? [] : [effect]);
 }
 
 export function tooltipStats(item: EquipmentDTO) {
@@ -146,21 +164,23 @@ export function tooltipStats(item: EquipmentDTO) {
     const client = clientItems[item.id];
     const base: string[] = [];
     const statEffects = new Map<string, string>();
+    const effectCatalog = { ...data?.effects, ...client?.resolvedEffects };
     const nativeLines = [...(item.spells.length ? item.spells : client?.spells ?? [])];
     for (const stat of item.stats.length ? item.stats : client?.stats ?? []) {
         const name = stat.match(/^[+-]?[\d.]+%?\s+([^.;]+?)[.]?$/)?.[1]?.toLowerCase();
         const key = name && alias[name];
         if (key) {
-            const statLine = key === 'crit' ? data?.effects?.crit_text ?? data?.effects?.crit : data?.effects?.[key];
-            statEffects.set(key, key === 'attack_power' ? `Equip: ${stat.replace(/\.$/, '')}.` : statLine ?? `Equip: ${stat}`);
+            const statLine = key === 'crit' ? effectCatalog.crit_text ?? effectCatalog.crit : effectCatalog[key];
+            const usesReportedAmount = key === 'attack_power' || coversSpellStat(key, true, true);
+            statEffects.set(key, usesReportedAmount ? `Equip: ${stat.replace(/\.$/, '')}.` : statLine ?? `Equip: ${stat}`);
         } else if (/^(?:equip|use|chance on hit):/i.test(stat)) nativeLines.push(stat);
         else base.push(stat);
     }
 
-    const native = uniqueEffects(nativeLines).map(line => addCooldown(line, client?.cooldown));
+    const native = combineSpellBonuses(uniqueEffects(nativeLines).map(line => addCooldown(line, client?.cooldown)));
     const nativeKeys = new Set(native.map(effectKey));
     const nativeTemplates = native.map(effectTemplate);
-    const catalogEffects = Object.entries({ ...data?.effects, ...client?.resolvedEffects });
+    const catalogEffects = Object.entries(effectCatalog);
     const supplements = catalogEffects.flatMap(([key, line]) => {
         if (statEffects.has(key) || nativeKeys.has(effectKey(line))) return [];
         if (key === 'crit' && data?.effects?.crit_text) return [];

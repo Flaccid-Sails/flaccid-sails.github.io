@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import tooltipCatalog from '../site/src/data/item-tooltips.json' with { type: 'json' };
 import { activeBisSpec, bisGuidesFor, bisList, compareGearToGuide, itemGuideRanks } from '../site/src/utils/bis.ts';
 import { gearRating, projectedEquip } from '../site/src/utils/gear-rating.ts';
 import { itemSetFor, itemTooltipData, tooltipStats } from '../site/src/utils/item-tooltip-data.ts';
@@ -84,7 +85,7 @@ test('tooltips collapse duplicate appearances and use equipped Soulforge pieces 
     assert.equal(transmogName(appearance), "Cutthroat's Mantle");
 });
 
-test('tooltips put matching passive spell damage and healing bonuses on one line', () => {
+test('tooltips put flat spell damage and healing bonuses on one line', () => {
     const damage = 'Equip: Increases damage done by magical spells and effects by up to 68.';
     const healing = 'Equip: Increases healing done by magical spells and effects by up to 68.';
     const both = 'Equip: Increases damage and healing done by magical spells and effects by up to 68.';
@@ -95,7 +96,31 @@ test('tooltips put matching passive spell damage and healing bonuses on one line
     assert.deepEqual(tooltipStats({ ...item, spells: [healing, damage, use] }).effects, [both, use]);
     assert.deepEqual(tooltipStats({ ...item, stats: ['+68 Spell Damage', '+68 Healing Power'] }).effects, [both]);
     const unequalHealing = healing.replace('68', '136');
-    assert.deepEqual(tooltipStats({ ...item, spells: [damage, unequalHealing] }).effects, [damage, unequalHealing]);
+    const unequal = 'Equip: Increases healing done by up to 136 and damage done by up to 68 for all magical spells and effects.';
+    assert.deepEqual(tooltipStats({ ...item, spells: [damage, unequalHealing, use] }).effects, [unequal, use]);
+    assert.deepEqual(tooltipStats({ ...item, spells: [unequal, damage, unequalHealing] }).effects, [unequal]);
+    const conditional = `${both} This effect is tripled in Forest and Grassland areas.`;
+    assert.deepEqual(tooltipStats({ ...item, spells: [damage, unequalHealing, conditional] }).effects, [unequal, conditional]);
+    const staff = { ...item, id: 812 };
+    assert.deepEqual(tooltipStats(staff).effects, [
+        'Equip: Increases healing done by up to 150 and damage done by up to 50 for all magical spells and effects.',
+    ]);
+    assert.deepEqual(tooltipStats({ ...staff, spells: [unequal] }).effects, [unequal]);
+    assert.deepEqual(tooltipStats({ ...item, id: 284401 }).effects, [
+        'Equip: Increases healing done by up to 21 and damage done by up to 5 for all magical spells and effects.',
+        'Equip: Restores 3 mana per 5 sec.',
+    ]);
+});
+
+test('the full gear guide has no redundant tooltip effects or split flat spell bonuses', () => {
+    for (const id of Object.keys(tooltipCatalog.items)) {
+        const { effects } = tooltipStats({ id: Number(id), stats: [], spells: [], bonusStats: [] });
+        const normalized = effects.map(effect => effect.toLowerCase().replace(/\s*\([^)]*cooldown\)$/i, '')
+            .replace(/[^a-z0-9]+/g, ' ').trim());
+        assert.equal(new Set(normalized).size, normalized.length, `Repeated effect for item ${id}`);
+        const flatSpellBonuses = effects.filter(effect => /^Equip: Increases (?:damage and healing|damage|healing) done by .*spells and effects(?: by up to \d+)?\.$/i.test(effect));
+        assert.ok(flatSpellBonuses.length <= 1, `Repeated flat spell bonus for item ${id}`);
+    }
 });
 
 test('tooltips retain scoped crit and show an item use and its cooldown once', () => {
