@@ -84,17 +84,46 @@ test('tooltips collapse duplicate appearances and use equipped Soulforge pieces 
     assert.equal(transmogName(appearance), "Cutthroat's Mantle");
 });
 
-test('full ranked blues beat unlisted epics, with progressively less credit for lower ranks', () => {
+test('tooltips put matching passive spell damage and healing bonuses on one line', () => {
+    const damage = 'Equip: Increases damage done by magical spells and effects by up to 68.';
+    const healing = 'Equip: Increases healing done by magical spells and effects by up to 68.';
+    const both = 'Equip: Increases damage and healing done by magical spells and effects by up to 68.';
+    const use = 'Use: Increases damage done by magical spells and effects by up to 68.';
+    const item = { id: -1, stats: [], spells: [], bonusStats: [] };
+    const hammer = { ...item, id: 18048, stats: ['+10 Stamina', '+10 Hit'], spells: [both] };
+    assert.deepEqual(tooltipStats(hammer).effects, ['Equip: Improves your chance to hit by 1.0%.', both]);
+    assert.deepEqual(tooltipStats({ ...item, spells: [healing, damage, use] }).effects, [both, use]);
+    assert.deepEqual(tooltipStats({ ...item, stats: ['+68 Spell Damage', '+68 Healing Power'] }).effects, [both]);
+    const unequalHealing = healing.replace('68', '136');
+    assert.deepEqual(tooltipStats({ ...item, spells: [damage, unequalHealing] }).effects, [damage, unequalHealing]);
+});
+
+test('item level earns three quarters of the available credit, with the remaining quarter earned through the BiS guide', () => {
+    const head = bisList('paladin-retribution').HEAD[0];
+    const max = { ...piece(head.id, 'HEAD'), quality: 'RARE', itemLevel: 70 };
+    const points = item => gearRating([item], paladin.class, 'paladin-retribution').byItem.get(item);
+    const maxPoints = points(max);
+    assert.ok(Math.abs(points({ ...max, id: -1 }) / maxPoints - 0.8) < 1e-10);
+    assert.ok(Math.abs(points({ ...max, itemLevel: 35 }) / maxPoints - 0.625) < 1e-10);
+    assert.ok(Math.abs(points({ ...max, itemLevel: -1 }) / maxPoints - 0.25) < 1e-10);
+    assert.equal(points({ ...max, id: -1, itemLevel: -1 }), 0);
+    const last = bisList('paladin-retribution').HEAD.at(-1);
+    assert.ok(points({ ...max, id: last.id }) > points({ ...max, id: -1 }));
+    assert.equal(points(max), points({ ...max, quality: 'EPIC' }));
+    assert.ok(points({ ...max, itemLevel: 65 }) > points({ ...max, quality: 'EPIC', itemLevel: 59 }));
+});
+
+test('the first three BiS ranks score close together and full ranked blues still beat unlisted epics', () => {
     const list = bisList('paladin-retribution');
     const equipment = Object.entries(list).map(([slot, items]) => ({
         ...piece(items[0].id, slot === 'TWO_HAND' ? 'MAIN_HAND' : slot, slot === 'TWO_HAND' ? 'Two-Hand' : ''),
         quality: 'RARE', itemLevel: 55,
     }));
     const talentBuilds = [{ name: 'Active', ranks: { 'Retribution/Conviction': 5 } }];
-    const withHead = id => equipment.map(item => item.slot === 'HEAD' ? { ...item, id, quality: 'EPIC', itemLevel: 110 } : item);
+    const withHead = id => equipment.map(item => item.slot === 'HEAD' ? { ...item, id } : item);
     const score = gear => rankedGearScore(paladin, { equipment: gear, talentBuilds });
     const unlisted = equipment.map(item => ({ ...item, id: -item.id, quality: 'EPIC', itemLevel: 150 }));
-    assert.equal(score(equipment), 1000);
+    assert.ok(score(equipment) < 900);
     const rating = gearRating(equipment, paladin.class, 'paladin-retribution');
     assert.equal(Math.round([...rating.byItem.values()].reduce((total, points) => total + points)), rating.total);
     const candidate = { ...equipment.find(item => item.slot === 'HEAD'), id: list.HEAD[1].id };
@@ -102,9 +131,15 @@ test('full ranked blues beat unlisted epics, with progressively less credit for 
     assert.equal(projected.equipment.filter(item => item.slot === 'HEAD').length, 1);
     assert.ok(gearRating(projected.equipment, paladin.class, 'paladin-retribution').byItem.get(projected.item)
         < rating.byItem.get(equipment.find(item => item.slot === 'HEAD')));
-    assert.ok(score(equipment) > score(withHead(list.HEAD[1].id)));
-    assert.ok(score(withHead(list.HEAD[1].id)) > score(withHead(list.HEAD[2].id)));
-    assert.ok(score(withHead(list.HEAD[2].id)) > score(withHead(-1)));
+    const headPoints = id => {
+        const gear = withHead(id);
+        return gearRating(gear, paladin.class, 'paladin-retribution').byItem.get(gear.find(item => item.slot === 'HEAD'));
+    };
+    assert.ok(headPoints(list.HEAD[0].id) > headPoints(list.HEAD[1].id));
+    assert.ok(headPoints(list.HEAD[1].id) > headPoints(list.HEAD[2].id));
+    assert.ok(score(equipment) - score(withHead(list.HEAD[2].id)) <= 1);
+    assert.ok(score(withHead(list.HEAD[2].id)) > score(withHead(list.HEAD[3].id)));
+    assert.ok(score(withHead(list.HEAD[3].id)) > score(withHead(-1)));
     assert.ok(score(equipment) > score(unlisted));
     assert.equal(rankedGearScore(paladin, { equipment: [] }), undefined);
 });
@@ -135,8 +170,8 @@ test('the best complete set survives a weaker off-spec swap and GearScore never 
     prot.gearArchive = recordObservedGear(paladin, prot);
     assert.deepEqual(prot.gearArchive.outfits.map(outfit => outfit.spec), ['paladin-retribution', 'paladin-protection']);
     const scores = rankedGearScores(paladin, prot);
-    assert.equal(scores.rankedGearScore, 1000);
-    assert.ok(scores.rankedEquippedGearScore < 1000);
+    assert.equal(scores.rankedGearScore, rankedGearScore(paladin, ret));
+    assert.ok(scores.rankedEquippedGearScore < scores.rankedGearScore);
     assert.deepEqual(prot.gearArchive.outfits[0].items.map(index => prot.gearArchive.items[index]).map(item => item.id).sort(),
         best.map(item => item.id).sort());
 });
@@ -144,10 +179,10 @@ test('the best complete set survives a weaker off-spec swap and GearScore never 
 test('gear history retains five outfits by priority with distinct item variants', () => {
     const player = { class: 'Warrior', level: 60 };
     const gear = (itemLevel, quality = 'RARE', enchant) => ({ id: 1, slot: 'HEAD', itemLevel, quality, inventoryType: 'Head', enchant });
-    const bestScore = gear(70, 'EPIC');
+    const olderEpic = gear(70, 'EPIC');
     const bestLevel = gear(75, 'RARE');
     let gearArchive;
-    for (const piece of [bestScore, bestLevel, gear(72), gear(73), gear(74)]) {
+    for (const piece of [olderEpic, bestLevel, gear(72), gear(73), gear(74)]) {
         gearArchive = recordObservedGear(player, { equipment: [piece], gearArchive });
     }
     const low = recordObservedGear(player, { equipment: [gear(20)], gearArchive });
@@ -155,9 +190,8 @@ test('gear history retains five outfits by priority with distinct item variants'
     gearArchive = recordObservedGear(player, { equipment: [gear(74, 'RARE', 'Strength +8')], gearArchive });
     assert.equal(gearArchive.outfits.length, 5);
     assert.equal(gearArchive.items.length, 5);
-    assert.equal(gearArchive.items.some(item => item.itemLevel === 72), false);
+    assert.equal(gearArchive.items.some(item => item.itemLevel === olderEpic.itemLevel), false);
     assert.ok(gearArchive.items.some(item => item.itemLevel === bestLevel.itemLevel));
-    assert.ok(gearArchive.items.some(item => item.quality === 'EPIC'));
     assert.ok(gearArchive.items.some(item => item.enchant === 'Strength +8'));
     assert.equal(recordObservedGear(player, {
         equipment: [{ ...gear(74, 'RARE', 'Strength +8'), transmog: 'Different appearance', durability: '5 / 30' },

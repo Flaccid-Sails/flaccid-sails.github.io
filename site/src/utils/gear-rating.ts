@@ -1,20 +1,30 @@
 import type { EquipmentDTO } from '../models/EquipmentDTO';
 import { type BisList, bisList, compareGearToGuide, isTwoHanded } from './bis.ts';
-import { gearSlotWeight, itemQualityScore } from './gear-quality.ts';
+import { gearScoreScale, gearSlotWeight, itemLevelScoreShare } from './gear-quality.ts';
 
-type GearPiece = Pick<EquipmentDTO, 'id' | 'slot' | 'inventoryType' | 'itemLevel' | 'quality'>;
+type GearPiece = Pick<EquipmentDTO, 'id' | 'slot' | 'inventoryType' | 'itemLevel'>;
 type Contribution = { item?: GearPiece; weight: number; credit: number };
 
-const scoreScale = 1_000;
-const unlistedCeiling = 0.82;
-const epicReference = itemQualityScore({ quality: 'EPIC', itemLevel: 70 })!;
+const topRankCredits = [1, 0.98, 0.96];
+const unlistedGuideCredit = 0.2;
+const referenceItemLevel = 70;
 const fallbackSlots = [
     'HEAD', 'NECK', 'SHOULDER', 'BACK', 'CHEST', 'WRIST', 'HANDS', 'WAIST', 'LEGS', 'FEET',
     'FINGER_1', 'FINGER_2', 'TRINKET_1', 'TRINKET_2', 'MAIN_HAND', 'OFF_HAND', 'RANGED',
 ];
 
-function unlistedCredit(item?: GearPiece) {
-    return Math.min(1, (item ? itemQualityScore(item) ?? 0 : 0) / epicReference) * unlistedCeiling;
+function itemLevelCredit(item?: GearPiece) {
+    if (!item || !Number.isSafeInteger(item.itemLevel) || item.itemLevel <= 0) return 0;
+    return Math.min(1, item.itemLevel / referenceItemLevel) * itemLevelScoreShare;
+}
+
+function slotCredit(item?: GearPiece, rank?: number) {
+    const level = itemLevelCredit(item);
+    // Give observed gear a small starting credit because guides list only selected items.
+    const baseline = level > 0 ? unlistedGuideCredit : 0;
+    const rankedShare = rank ? topRankCredits[rank - 1] ?? topRankCredits[2] / (rank - 2) : 0;
+    const guideShare = baseline + (1 - baseline) * rankedShare;
+    return level + guideShare * (1 - itemLevelScoreShare);
 }
 
 function guideContributions(list: BisList, equipment: GearPiece[], characterClass: string) {
@@ -29,14 +39,10 @@ function guideContributions(list: BisList, equipment: GearPiece[], characterClas
         if ((slot === 'MAIN_HAND' || slot === 'OFF_HAND') && useTwoHandRow) continue;
         const weight = gearSlotWeight(slot, characterClass);
         if (!weight) continue;
-        // A two-hander can still earn quality credit across the two physical
+        // A two-hander can still earn unlisted credit across the two physical
         // hand slots when the guide recommends a one-hand setup.
         const item = equipped ?? (twoHanded && ['MAIN_HAND', 'OFF_HAND'].includes(slot) ? mainHand : undefined);
-        const quality = unlistedCredit(item);
-        // Keep the item-level baseline for alternatives and award a decreasing
-        // share of the remaining slot credit according to its list position.
-        const credit = rank === 1 ? 1 : quality + (rank ? (1 - quality) * 0.8 / rank : 0);
-        pieces.push({ item, weight, credit });
+        pieces.push({ item, weight, credit: slotCredit(item, rank) });
     }
     return pieces;
 }
@@ -47,7 +53,7 @@ function fallbackContributions(equipment: GearPiece[], characterClass: string) {
     if (mainHand && isTwoHanded(mainHand)) gear.set('OFF_HAND', mainHand);
     return fallbackSlots.map(slot => {
         const item = gear.get(slot) ?? (slot === 'RANGED' ? gear.get('RELIC') : undefined);
-        return { item, weight: gearSlotWeight(slot, characterClass) ?? 0, credit: unlistedCredit(item) };
+        return { item, weight: gearSlotWeight(slot, characterClass) ?? 0, credit: slotCredit(item) };
     });
 }
 
@@ -60,7 +66,7 @@ export function gearRating(equipment: GearPiece[] | undefined, characterClass: s
     const byItem = new Map<GearPiece, number>();
     let total = 0;
     for (const { item, weight, credit } of pieces) {
-        const points = scoreScale * weight * credit / possible;
+        const points = gearScoreScale * weight * credit / possible;
         total += points;
         if (item) byItem.set(item, (byItem.get(item) ?? 0) + points);
     }

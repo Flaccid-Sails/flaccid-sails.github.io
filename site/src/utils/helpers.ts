@@ -4,6 +4,7 @@ import { PlayerDTO } from "@src/models/PlayerDTO";
 import type { PlayerApiDTO } from "@src/models/PlayerApiDTO";
 import { readData } from "./data";
 import { EventEmitter } from "./event-emitter";
+import { gearScoreScale, itemLevelScoreShare } from "./gear-quality";
 
 const romanMap = [
     { value: 10, symbol: 'X' },
@@ -305,7 +306,7 @@ function sortLog(a: PlayerDTO, b: PlayerDTO): number {
 export function getGearScore(player: PlayerDTO, equipped = false): number | undefined {
     const adjusted = equipped ? player.rankedEquippedGearScore : player.rankedGearScore;
     const legacy = equipped ? player.equippedGearScore : player.gearScore ?? player.equippedGearScore;
-    return adjusted ?? (legacy === undefined ? undefined : Math.round(Math.min(1000, legacy) * 0.82));
+    return adjusted ?? (legacy === undefined ? undefined : Math.round(Math.min(1, legacy / 1_000) * itemLevelScoreShare * gearScoreScale));
 }
 
 export const sortComparers: Record<string, (a: PlayerDTO, b: PlayerDTO, order: 'ASC' | 'DESC') => number> = {

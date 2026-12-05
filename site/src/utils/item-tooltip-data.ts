@@ -55,6 +55,28 @@ const alias: Record<string, string> = {
     'mana per 5 sec': 'mp5', 'block value': 'block_value', 'block rating': 'block_rating',
 };
 
+function combineSpellBonuses(effects: string[]) {
+    const damage = new Set<number>();
+    const healing = new Set<number>();
+    const amounts = effects.map(effect => {
+        const bonus = effect.match(/^(?:Equip:\s*)?Increases (?<kind>damage and healing|damage|healing) done by (?:magical )?spells and effects by up to (?<amount>\d+(?:\.\d+)?)\.?$/i)?.groups
+            ?? effect.match(/^Equip:\s*\+(?<amount>\d+(?:\.\d+)?) (?<kind>spell damage|healing power|spell power)\.?$/i)?.groups;
+        if (!bonus) return undefined;
+        const kind = bonus.kind.toLowerCase();
+        const amount = Number(bonus.amount);
+        if (kind !== 'healing' && kind !== 'healing power') damage.add(amount);
+        if (kind !== 'damage' && kind !== 'spell damage') healing.add(amount);
+        return amount;
+    });
+
+    return [...new Set(effects.map((effect, index) => {
+        const amount = amounts[index];
+        return amount !== undefined && damage.has(amount) && healing.has(amount)
+            ? `Equip: Increases damage and healing done by magical spells and effects by up to ${amount}.`
+            : effect;
+    }))];
+}
+
 export function tooltipStats(item: EquipmentDTO) {
     const data = itemTooltipData(item.id);
     const base: string[] = [];
@@ -72,6 +94,6 @@ export function tooltipStats(item: EquipmentDTO) {
     const bonuses = item.bonusStats.filter(Boolean).map(text => `Equip: ${/^[+-]/.test(text) ? text : '+' + text}`);
     return {
         base: base.length ? base : catalogBase.filter((line): line is string => Boolean(line)),
-        effects: [...new Set([...effects, ...Object.values(data?.effects ?? {}), ...item.spells, ...bonuses])],
+        effects: combineSpellBonuses([...effects, ...Object.values(data?.effects ?? {}), ...item.spells, ...bonuses]),
     };
 }

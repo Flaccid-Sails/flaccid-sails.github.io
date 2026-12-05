@@ -1,3 +1,6 @@
+export const gearScoreScale = 950;
+export const itemLevelScoreShare = 0.75;
+
 // TacoTip v1.1.2 uses the GearScoreLite level curves and slot weights on Forever.
 // https://github.com/ssdeanx/TacoTip-Gearscore-TBC/blob/main/gearscore.lua
 const slotWeights: Record<string, number> = {
