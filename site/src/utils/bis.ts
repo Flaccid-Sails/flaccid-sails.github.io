@@ -60,6 +60,10 @@ export function bisList(spec: string) {
     })])) satisfies BisList;
 }
 
+export function guideItemDisplay(id: number) {
+    return items[id];
+}
+
 export function itemGuideRanks(characterClass: string, itemId: number) {
     return bisGuidesFor(characterClass).flatMap(spec => {
         const ranks = Object.values(guides[spec.id].slots)

@@ -4,6 +4,7 @@ import { ReportDTO } from '@src/models/ReportDTO';
 import { DashboardBossDTO } from '@src/models/DashboardBossDTO';
 import { TalentCatalog } from '@src/models/Talents';
 import { RaidRecap } from '@src/models/RaidRecap';
+import type { GearArchive } from '@src/models/GearArchive';
 
 let snapshot: Promise<Snapshot> | undefined;
 const files = new Map<string, Promise<unknown>>();
@@ -87,22 +88,34 @@ export async function loadReport(report: ReportIndexEntry): Promise<ReportDTO> {
 
 export async function readData<T>(url: string): Promise<T> {
     const [, section, realm, name] = url.split('/');
+    return readCharacterProfile(realm, name, profile => {
+        if (!(section in profile)) throw new Error('Character details are unavailable');
+        return profile[section] as T;
+    });
+}
+
+export async function readCharacterProfile<T>(realm: string, name: string, select?: (profile: Record<string, unknown>) => T): Promise<T> {
     if (!realm || !name) throw new Error('Character details are unavailable');
-    async function sectionFrom(data: Snapshot): Promise<T> {
+    async function from(data: Snapshot): Promise<T> {
         const index = await readFile<Record<string, string>>(data.characterIndexFile);
         const filename = index[`${realm}/${name}`];
         if (!filename || !/^characters\/[a-f0-9]{64}\.json$/.test(filename))
             throw new Error('Character details are unavailable');
         const profile = await readFile<Record<string, unknown>>(filename);
-        if (!(section in profile)) throw new Error('Character details are unavailable');
-        return profile[section] as T;
+        return select ? select(profile) : profile as T;
     }
     const current = await loadSnapshot();
     try {
-        return await sectionFrom(current);
+        return await from(current);
     } catch (error) {
         const latest = await loadSnapshot(true);
         if (latest.characterIndexFile === current.characterIndexFile) throw error;
-        return sectionFrom(latest);
+        return from(latest);
     }
+}
+
+export async function loadGearArchive(playerId: number, filename?: string, hash?: string): Promise<GearArchive | undefined> {
+    if (!Number.isSafeInteger(playerId) || playerId < 1 || filename !== `gear-history/${playerId}.json`) return;
+    const versioned = Boolean(hash && /^[a-f0-9]{64}$/.test(hash));
+    return json<GearArchive>(versioned ? `${filename}?v=${hash}` : filename, versioned);
 }

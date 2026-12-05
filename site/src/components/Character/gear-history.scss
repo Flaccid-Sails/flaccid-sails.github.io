@@ -1,0 +1,199 @@
+// Native action-bar tabs and Gear Manager tray segments.
+.gear-history-control {
+    position: absolute;
+    z-index: 3;
+    top: 50%;
+    transform: translateY(-50%);
+    width: clamp(26px, calc(var(--equipment-slot-size) * .4), 32px);
+    height: calc(var(--equipment-slot-size) * .68);
+    min-height: 34px;
+    pointer-events: auto;
+}
+
+.gear-history-toggle {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+
+    &::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: url('./art/gear-flyout-tab-side.webp') center / 100% 100% no-repeat;
+        transform: var(--history-tab-transform, none);
+    }
+
+    span {
+        position: relative;
+        width: clamp(11px, calc(var(--equipment-slot-size) * .2), 16px);
+        height: clamp(5px, calc(var(--equipment-slot-size) * .1), 8px);
+        translate: var(--history-arrow-offset, 0 0);
+        transform: rotate(var(--history-arrow-angle, 0deg));
+        background: url('./art/gear-flyout-arrow.webp') center / 100% 100% no-repeat;
+        pointer-events: none;
+    }
+
+    &:disabled { cursor: default; }
+    &:disabled::before { opacity: .65; }
+    &:disabled span { opacity: .6; }
+    &:enabled:is(:hover, :focus-visible, [aria-expanded='true'])::before { filter: brightness(1.16); }
+    &:enabled:is(:hover, :focus-visible) span { filter: brightness(1.25); }
+
+    &:focus-visible {
+        outline: 1px solid #e6c677;
+        outline-offset: -2px;
+    }
+}
+
+.has-gear-history > :is(.character-equipment-hover, .character-equipment-frame) {
+    position: relative;
+    z-index: 4;
+}
+
+.character-equipment-info-right.has-gear-history {
+    --history-arrow-angle: 90deg;
+    --history-arrow-offset: 4px 0;
+    --history-tab-transform: scaleX(-1);
+
+    .gear-history-control { left: calc(var(--equipment-slot-size) - 12px); }
+    .gear-history-flyout { left: calc(100% - 1px); }
+}
+
+.character-equipment-info-left.has-gear-history {
+    --history-arrow-angle: -90deg;
+    --history-arrow-offset: -4px 0;
+
+    .gear-history-control { right: calc(var(--equipment-slot-size) - 12px); }
+    .gear-history-flyout { right: calc(100% - 1px); }
+}
+
+.character-equipment-info-up.has-gear-history {
+    --history-arrow-offset: 0 -3px;
+
+    .gear-history-control {
+        top: auto;
+        bottom: calc(100% - 9px);
+        left: 50%;
+        transform: translateX(-50%);
+        width: calc(var(--equipment-slot-size) * .71);
+        height: clamp(20px, calc(var(--equipment-slot-size) * .34), 27px);
+        min-height: 0;
+    }
+
+    .gear-history-flyout {
+        top: auto;
+        bottom: calc(100% - 1px);
+        left: 50%;
+        transform: translateX(-50%);
+    }
+
+    .gear-history-toggle::before { background-image: url('./art/gear-flyout-tab-up.webp'); }
+}
+
+.character-equipment-slot.gear-history-open {
+    z-index: 4;
+
+    > :is(.character-equipment-hover, .character-equipment-frame) {
+        filter: brightness(1.15) drop-shadow(0 0 4px #d4ae55);
+    }
+}
+
+.character-weapons:has(.gear-history-open) { z-index: 5; }
+
+.gear-history-flyout {
+    --history-row-height: calc(var(--equipment-slot-size) * .89);
+    --tray-pixel: calc(var(--history-row-height) / 52);
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: max-content;
+    max-width: min(290px, calc(100vw - 145px));
+    filter: drop-shadow(0 1px 2px #000b);
+}
+
+.gear-history-items {
+    display: flex;
+    padding: 0;
+    margin: 0;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #9c8050 #100e12;
+    list-style: none;
+
+    li {
+        --tray-cell-width: 42;
+        --tray-window-left: 4;
+        --tray-window-width: 36;
+        --tray-cell: url('./art/gear-flyout-cell-middle.webp');
+        --tray-aperture: url('./art/gear-flyout-aperture-middle.webp');
+        flex: 0 0 calc(var(--tray-pixel) * var(--tray-cell-width));
+    }
+
+    li:first-child {
+        --tray-cell-width: 45;
+        --tray-window-left: 8;
+        --tray-cell: url('./art/gear-flyout-cell-start.webp');
+        --tray-aperture: url('./art/gear-flyout-aperture-start.webp');
+    }
+
+    li:last-child {
+        --tray-cell-width: 46;
+        --tray-window-left: 3;
+        --tray-cell: url('./art/gear-flyout-cell-end.webp');
+        --tray-aperture: url('./art/gear-flyout-aperture-end.webp');
+    }
+
+    li:only-child {
+        --tray-cell-width: 50;
+        --tray-window-left: 7;
+        --tray-window-width: 37;
+        --tray-cell: url('./art/gear-flyout-cell-single.webp');
+        --tray-aperture: url('./art/gear-flyout-aperture-single.webp');
+    }
+
+    .character-equipment-frame {
+        --equipment-overlay-size: clamp(9px, calc(var(--history-row-height) * .2), 14px);
+        --tray-window-right: calc(var(--tray-cell-width) - var(--tray-window-left) - var(--tray-window-width));
+        width: 100%;
+        height: var(--history-row-height);
+        background: var(--tray-cell) center / 100% 100% no-repeat;
+    }
+
+    .character-equipment-icon,
+    .character-equipment-quality,
+    .character-equipment-overlays {
+        inset: 0;
+        mask: var(--tray-aperture) left bottom / 100% 200% no-repeat;
+    }
+
+    // The top half of each mask follows the native bevel. Its inset copy
+    // clips the artwork and badges, leaving a continuous rarity-colored edge.
+    .character-equipment-quality { mask-position: left top; }
+
+    .character-equipment-icon {
+        box-sizing: border-box;
+        width: 100%;
+        height: 100%;
+        padding: calc(var(--tray-pixel) * 10) calc(var(--tray-pixel) * (var(--tray-window-right) + 1))
+            calc(var(--tray-pixel) * 9) calc(var(--tray-pixel) * (var(--tray-window-left) + 1));
+        object-fit: cover;
+    }
+
+    .character-equipment-item-level {
+        right: calc(var(--tray-pixel) * (var(--tray-window-right) + 2));
+        bottom: calc(var(--tray-pixel) * 10);
+    }
+
+    .character-equipment-enchant-mark {
+        left: max(1px, calc(var(--tray-pixel) * var(--tray-window-left) - var(--enchant-overlap)));
+        bottom: calc(var(--tray-pixel) * 8 - var(--enchant-overlap));
+    }
+
+    .character-equipment-frame:hover { filter: brightness(1.25); }
+}

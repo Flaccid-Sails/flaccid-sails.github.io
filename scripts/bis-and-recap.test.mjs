@@ -256,6 +256,21 @@ test('gear history retains five outfits by priority with distinct item variants'
     }), gearArchive);
 });
 
+test('gear history keeps names and icons for retained items without recording a new outfit for display changes', () => {
+    const piece = { id: 700001, slot: 'HEAD', itemLevel: 63, quality: 'RARE', inventoryType: 'Head' };
+    let gearArchive = recordObservedGear(paladin, { equipment: [piece] });
+    const older = { ...piece, name: 'Retained helm', media: 'retained-helm.jpg' };
+    gearArchive = recordObservedGear(paladin, { equipment: [older], gearArchive });
+    assert.equal(gearArchive.outfits.length, 1);
+    assert.deepEqual(gearArchive.display[older.id], { name: older.name, media: older.media });
+
+    const newer = { ...piece, id: 700002, name: 'New helm' };
+    gearArchive = recordObservedGear(paladin, { equipment: [newer], gearArchive });
+    assert.equal(gearArchive.outfits.length, 2);
+    assert.equal(gearArchive.display[older.id].media, older.media);
+    assert.equal(gearArchive.display[newer.id].name, newer.name);
+});
+
 test('raid ingestion filters non-raid and private reports and counts paged combat events for participating players', async () => {
     const report = result => Response.json({ data: { reportData: result } });
     const deaths = (data, nextPageTimestamp = null) => report({ report: { events: { data, nextPageTimestamp } } });

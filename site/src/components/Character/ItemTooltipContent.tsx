@@ -19,6 +19,7 @@ export interface TooltipContext {
 export interface ItemTooltipProps extends TooltipContext {
     item: EquipmentDTO;
     label: string;
+    historical?: boolean;
 }
 
 function ItemSetBonuses({ item, equipment }: Pick<ItemTooltipProps, 'item' | 'equipment'>) {
@@ -34,7 +35,7 @@ function ItemSetBonuses({ item, equipment }: Pick<ItemTooltipProps, 'item' | 'eq
     </ul>;
 }
 
-export function ItemTooltipContent({ item, label, player, equipment, talentBuilds, guideSpec }: ItemTooltipProps) {
+export function ItemTooltipContent({ item, label, player, equipment, talentBuilds, guideSpec, historical }: ItemTooltipProps) {
     const data = itemTooltipData(item.id);
     const transmog = transmogName(item.transmog);
     const { base, effects } = tooltipStats(guideSpec ? withObservedTooltip(item) : item);
@@ -65,7 +66,7 @@ export function ItemTooltipContent({ item, label, player, equipment, talentBuild
             <div className='character-item-type'><span>{inventory}</span>{subtype && <span>{subtype}</span>}</div>
             {Boolean(armor) && <p>{armor} Armor</p>}
             {base.map((stat, index) => <p key={index}>{stat}</p>)}
-            {item.enchant && <p className='item-attribute'>{item.enchant}</p>}
+            {item.enchant && <p className='item-attribute item-enchant'>{item.enchant}</p>}
             {item.sockets.map((socket, index) => <div key={index} className='character-item-socket'>
                 <img src={imageUrl(socket.media) || Images.wowIcon} alt='' /><span>{socket.display}</span>
             </div>)}
@@ -77,7 +78,8 @@ export function ItemTooltipContent({ item, label, player, equipment, talentBuild
             {item.durability && <p>{item.durability}</p>}
             {requirements.map(requirement => <p key={requirement}>{requirement}</p>)}
             {itemLevel !== undefined && itemLevel > 0 && <p className='item-level'>Item Level {itemLevel}</p>}
-            {contribution !== undefined && <p className='item-tooltip-score' title={guideSpec ? 'Estimated for this guide specialization' : 'Contribution to the equipped score'}>
+            {contribution !== undefined && <p className='item-tooltip-score' title={guideSpec ? 'Estimated for this guide specialization'
+                : historical ? 'Contribution in the saved outfit' : 'Contribution to the equipped score'}>
                 GearScore: {contribution.toFixed(1)}
             </p>}
         </div>

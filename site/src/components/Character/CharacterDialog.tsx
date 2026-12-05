@@ -1,12 +1,13 @@
 import { EquipmentDTO } from '@src/models/EquipmentDTO';
+import type { GearArchive, LegacyGearHistory } from '@src/models/GearArchive';
 import { PlayerDTO } from '@src/models/PlayerDTO';
 import { StatisticsDTO } from '@src/models/StatisticsDTO';
 import { TalentBuild } from '@src/models/Talents';
 import { EventEmitter } from '@src/utils/event-emitter';
-import { readData } from '@src/utils/data';
+import { loadGearArchive, readCharacterProfile } from '@src/utils/data';
 import { currentRosterPlayer } from '@src/utils/helpers';
 import { itemIcon } from '@src/utils/images';
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { classPortrait, WindowFrame } from '../Frame/WindowFrame';
 import { useDialogFade } from '../Frame/useDialogFade';
 import { ScrollView } from '../ScrollView/ScrollView';
@@ -16,12 +17,22 @@ import { CharacterModel } from './CharacterModel';
 import { CloseButton } from '../Button/CloseButton';
 import { PlayerPortrait } from '../Portrait/PlayerPortrait';
 import { characterAsset, EquipmentSlot, leftEquipmentSlots, rightEquipmentSlots, weaponEquipmentSlots } from './equipment-slots';
+import { historySlot, retainedEquipment } from './retained-equipment';
 import './character.scss';
 import './character-gear-guide.scss';
 
 const CharacterGearGuide = lazy(() => import('./CharacterGearGuide').then(module => ({ default: module.CharacterGearGuide })));
 
-interface CharacterDetails { equipment: EquipmentDTO[]; statistics: StatisticsDTO; talentBuilds?: TalentBuild[] }
+interface CharacterDetails {
+    equipment: EquipmentDTO[];
+    statistics: StatisticsDTO;
+    talentBuilds?: TalentBuild[];
+    bestGear?: LegacyGearHistory;
+    gearScoreHistory?: LegacyGearHistory;
+    gearArchive?: GearArchive;
+    gearArchiveFile?: string;
+    gearArchiveHash?: string;
+}
 interface Props { players?: PlayerDTO[] }
 
 export function CharacterDialog({ players }: Props) {
@@ -30,6 +41,7 @@ export function CharacterDialog({ players }: Props) {
     const [details, setDetails] = useState<CharacterDetails>();
     const [failed, setFailed] = useState(false);
     const [guideSelection, setGuideSelection] = useState<{ slot: string; fromEquipment?: boolean }>();
+    const [openHistory, setOpenHistory] = useState<string>();
     const windowRef = useRef<HTMLDivElement>(null);
     const gearToggleRef = useRef<HTMLButtonElement>(null);
     const sidebarViewportRef = useRef<HTMLDivElement>(null);
@@ -40,6 +52,7 @@ export function CharacterDialog({ players }: Props) {
         fadeOut(() => {
             setSelected(undefined);
             setDetails(undefined);
+            setOpenHistory(undefined);
         });
     }, [fadeOut]);
 
@@ -48,6 +61,7 @@ export function CharacterDialog({ players }: Props) {
             EventEmitter.emit('CLOSE_POPUPS');
             cancelClose();
             setGuideSelection(undefined);
+            setOpenHistory(undefined);
             setSelected(character);
         });
     }, [cancelClose]);
@@ -64,19 +78,21 @@ export function CharacterDialog({ players }: Props) {
         let active = true;
         setDetails(undefined);
         setFailed(false);
-        void Promise.all([
-            readData<EquipmentDTO[]>(`/equipment/${realm}/${name}`),
-            readData<StatisticsDTO>(`/statistics/${realm}/${name}`),
-            player?.talentsAvailable === false ? undefined : readData<TalentBuild[]>(`/talentBuilds/${realm}/${name}`).catch(() => undefined),
-        ]).then(([equipment, statistics, talentBuilds]) => {
+        void readCharacterProfile<CharacterDetails>(realm, name).then(profile => {
             if (!active) return;
-            if (!equipment || !statistics) throw new Error('Missing character details');
-            setDetails({ equipment, statistics, talentBuilds });
+            if (!profile.equipment || !profile.statistics) throw new Error('Missing character details');
+            const result = player?.talentsAvailable === false ? { ...profile, talentBuilds: undefined } : profile;
+            setDetails(result);
+            if (player?.id && profile.gearArchiveFile) {
+                void loadGearArchive(player.id, profile.gearArchiveFile, profile.gearArchiveHash).then(gearArchive => {
+                    if (gearArchive && active) setDetails({ ...result, gearArchive });
+                }).catch(() => undefined);
+            }
         }).catch(() => {
             if (active) setFailed(true);
         });
         return () => { active = false; };
-    }, [selected, realm, name, player?.characterRender, player?.characterPortrait, player?.talentsAvailable]);
+    }, [selected, realm, name, player?.id, player?.characterRender, player?.characterPortrait, player?.talentsAvailable]);
 
     useEffect(() => {
         if (!isOpen) return;
@@ -97,11 +113,16 @@ export function CharacterDialog({ players }: Props) {
         return () => { document.removeEventListener('keydown', onKeyDown); previousFocus?.focus({ preventScroll: true }); };
     }, [isOpen, close]);
 
+    const characterClass = player?.class;
+    const history = useMemo(() => characterClass && details ? retainedEquipment(details.equipment, characterClass,
+        details.gearArchive, details.bestGear, details.gearScoreHistory) : undefined, [details, characterClass]);
+
     if (!player) return null;
     const classSlug = player.class.toLowerCase().replaceAll(' ', '-');
     const portrait = classPortrait(player.class);
     const tooltipContext = details && { player, equipment: details.equipment, talentBuilds: details.talentBuilds };
     const showGuide = (slot: string) => {
+        setOpenHistory(undefined);
         setGuideSelection({ slot, fromEquipment: true });
         const toggle = gearToggleRef.current;
         toggle?.scrollIntoView({ block: 'nearest' });
@@ -109,7 +130,9 @@ export function CharacterDialog({ players }: Props) {
     };
     const renderSlot = (slot: EquipmentSlot, side: 'LEFT' | 'RIGHT' | 'UP') => {
         const item = details?.equipment.find(item => item.slot === slot.key || slot.aliases?.includes(item.slot));
-        return <CharacterItem key={slot.key} item={item} slot={slot} side={side} tooltipContext={tooltipContext} onOpenGuide={showGuide} />;
+        return <CharacterItem key={slot.key} item={item} slot={slot} side={side} tooltipContext={tooltipContext} onOpenGuide={showGuide}
+            alternatives={history?.get(historySlot(slot.key))} historyOpen={openHistory === slot.key}
+            onHistoryChange={open => setOpenHistory(current => open ? slot.key : current === slot.key ? undefined : current)} />;
     };
 
     return <div className={`character-overlay dialog-fade${isClosing ? ' dialog-fade-out' : ''}`} aria-hidden={isClosing}>

@@ -93,12 +93,16 @@ function selectOutfits(outfits, items, evaluate) {
 export function archiveOutfits(previous, observations, evaluate) {
     const items = [...(previous?.items ?? [])];
     const outfits = [...(previous?.outfits ?? [])];
+    const display = { ...previous?.display };
     const itemIndex = new Map(items.map((item, index) => [JSON.stringify(item), index]));
     const outfitKeys = new Set(outfits.map(outfit => JSON.stringify(outfit)));
     const previousCount = outfits.length;
     for (const [spec, equipment] of observations) {
         const pieces = equipment?.filter(item => !appearanceOnlySlots.has(item.slot));
         if (!pieces?.length) continue;
+        for (const { id, name, media } of pieces) {
+            if (name) display[id] = { name, media: media || display[id]?.media };
+        }
         const refs = pieces.map(itemVariant).sort((a, b) => a.slot.localeCompare(b.slot)).map(item => {
             const key = JSON.stringify(item);
             if (!itemIndex.has(key)) {
@@ -113,5 +117,11 @@ export function archiveOutfits(previous, observations, evaluate) {
         outfitKeys.add(key);
         outfits.push(outfit);
     }
-    return outfits.length === previousCount ? previous : selectOutfits(outfits, items, evaluate);
+    const archive = outfits.length === previousCount ? previous : selectOutfits(outfits, items, evaluate);
+    if (!archive) return undefined;
+    const retained = Object.fromEntries([...new Set(archive.items.map(item => item.id))]
+        .filter(id => display[id]).map(id => [id, display[id]]));
+    if (!Object.keys(retained).length || JSON.stringify(retained) === JSON.stringify(previous?.display) && archive === previous)
+        return archive;
+    return { ...archive, display: retained };
 }
