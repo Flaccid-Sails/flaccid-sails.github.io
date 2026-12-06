@@ -3,7 +3,7 @@ import test from 'node:test';
 import tooltipCatalog from '../site/src/data/item-tooltips.json' with { type: 'json' };
 import { activeBisSpec, bisGuidesFor, bisList, compareGearToGuide, itemGuideRanks } from '../site/src/utils/bis.ts';
 import { gearRating, projectedEquip } from '../site/src/utils/gear-rating.ts';
-import { itemSetFor, itemTooltipData, tooltipStats } from '../site/src/utils/item-tooltip-data.ts';
+import { itemSetFor, itemTooltipData, tooltipArmor, tooltipRequirements, tooltipStats, withObservedTooltip } from '../site/src/utils/item-tooltip-data.ts';
 import { cleanTransmogDisplay, transmogName } from '../site/src/utils/item-text.ts';
 import { collectRaidRecap } from './warcraft-logs-recap.mjs';
 import { rankedGearScore, rankedGearScores, recordObservedGear } from './ranked-gear-score.mjs';
@@ -112,14 +112,66 @@ test('tooltips put flat spell damage and healing bonuses on one line', () => {
     ]);
 });
 
+test('equipped, archived and guide tooltips render each Drape of Recovery bonus once', () => {
+    const drape = { id: 272413, stats: [], spells: [], bonusStats: [] };
+    const stats = ['+8 Stamina', '+10 Spell Damage', '+31 Spell Healing', '+4 Mana Regeneration per 5 sec'];
+    const healing = 'Equip: Increases healing done by up to 31 and damage done by up to 10 for all magical spells and effects.';
+    const regeneration = 'Equip: Restores 4 mana per 5 sec.';
+    for (const item of [drape, { ...drape, stats }, { ...drape, stats: [...stats].sort(),
+        spells: [healing, 'Equip: Restores 4 mana per 5 sec.'] }]) {
+        const tooltip = tooltipStats(item);
+        assert.deepEqual(tooltip.base, ['+8 Stamina']);
+        assert.deepEqual(tooltip.effects.toSorted(), [healing, regeneration].toSorted());
+    }
+});
+
+test('other live stat aliases do not repeat their guide effects or fold in scoped bonuses', () => {
+    const tooltip = (id, stats, spells = []) => tooltipStats({ id, stats, spells, bonusStats: [] });
+    assert.deepEqual(tooltip(18315, ['+10 Stamina', '+7 Defense', '+12 Health Per 5 Sec.']), {
+        base: ['+10 Stamina'],
+        effects: ['Equip: Increased Defense +7.', 'Equip: Restores 12 health per 5 sec.'],
+    });
+    assert.deepEqual(tooltip(16666, ['+2 Spell Piercing', '+23 Spell Power']).effects, [
+        'Equip: Your spells pierce 2 Magical Resistance.',
+        'Equip: Increases damage and healing done by magical spells and effects by up to 23.',
+    ]);
+    assert.deepEqual(tooltip(14111, ['+10 Intellect', '+30 Shadow Damage']).effects, [
+        'Equip: Increases damage done by Shadow spells and effects by up to 30.',
+    ]);
+    assert.deepEqual(tooltip(274385, ['+6 Attack Power', '+6 Attack Power Vs Humanoids']).effects.slice(0, 2), [
+        'Equip: +6 Attack Power.',
+        'Equip: +6 Attack Power against Humanoids.',
+    ]);
+    assert.deepEqual(tooltip(279829, ['+8 Hit']).effects, ['Equip: Improves your chance to hit by 0.8%.']);
+    assert.deepEqual(tooltip(13375, ['+6 Block']).effects.filter(line => /Block attacks/i.test(line)),
+        ['Equip: Increases your chance to Block attacks with a shield by 1.2%.']);
+    const bonusArmor = { id: 12939, stats: ['+100 Bonus Armor'], spells: [], bonusStats: [] };
+    const { base } = tooltipStats(bonusArmor);
+    assert.deepEqual(base, ['+100 Armor']);
+    assert.equal(tooltipArmor(bonusArmor, base), 0);
+    assert.equal(tooltipArmor({ ...bonusArmor, id: 12633, armor: 509 }, ['+120 Armor']), 509);
+    const guide = { ...bonusArmor, stats: [] };
+    assert.ok(tooltipStats(guide).base.includes('+100 Armor'));
+    assert.equal(tooltipArmor(guide, tooltipStats(guide).base), 0);
+});
+
+test('tooltips retain named uniqueness and fill absent requirements without repeating the item’s own', () => {
+    assert.equal(itemTooltipData(272439).unique, 'Unique-Equipped: Undermine Trinkets (1)');
+    assert.equal(itemTooltipData(11118).unique, 'Unique-Equipped');
+    assert.deepEqual(tooltipRequirements({ id: 11118, requirements: [] }), ['Requires Level 42']);
+    assert.deepEqual(tooltipRequirements({ id: 11118, requirements: ['Requires Level 43'] }), ['Requires Level 43']);
+});
+
 test('the full gear guide has no redundant tooltip effects or split flat spell bonuses', () => {
     for (const id of Object.keys(tooltipCatalog.items)) {
         const { effects } = tooltipStats({ id: Number(id), stats: [], spells: [], bonusStats: [] });
         const normalized = effects.map(effect => effect.toLowerCase().replace(/\s*\([^)]*cooldown\)$/i, '')
             .replace(/[^a-z0-9]+/g, ' ').trim());
         assert.equal(new Set(normalized).size, normalized.length, `Repeated effect for item ${id}`);
-        const flatSpellBonuses = effects.filter(effect => /^Equip: Increases (?:damage and healing|damage|healing) done by .*spells and effects(?: by up to \d+)?\.$/i.test(effect));
+        const flatSpellBonuses = effects.filter(effect => /^Equip: Increases (?:damage and healing|damage|healing) done by (?:magical )?spells and effects by up to \d+\.$/i.test(effect));
         assert.ok(flatSpellBonuses.length <= 1, `Repeated flat spell bonus for item ${id}`);
+        assert.ok(!effects.some(effect => /\+\d+(?:\.\d+)? (?:spell power|spell damage|spell healing|healing power)\b/i.test(effect)),
+            `Raw spell stat for item ${id}`);
     }
 });
 
@@ -152,6 +204,73 @@ test('tooltips preserve native roll ranges, conditional bonuses, and resolved gu
     assert.match(guide(274152)[0], /within 15 yds.*\(5 Min Cooldown\)$/);
     assert.match(guide(274615)[0], /up to 19.*\(6 Min Cooldown\)$/);
     for (const id of [4696, 6622, 6681, 10455]) assert.doesNotMatch(guide(id).join('\n'), /\$[a-z{]/i);
+});
+
+test('Blizzard proc values take precedence for both equipped and saved gear', () => {
+    const cases = [
+        [2915, 'Chance on hit: Hurls a fiery ball that causes 297 to 363 Fire damage and an additional 110 damage over 8 sec.'],
+        [12583, 'Chance on hit: Delivers a fatal wound for 395 to 555 Physical damage. Deals 50% increased damage to targets below 25% health.'],
+        [13285, 'Chance on hit: Wounds the target for 53 to 159 damage and deals an additional 13 damage every 1 sec for 10 sec.'],
+        [20503, 'Use: Summons a Mana Spring Totem for 24 sec, restoring 37 Mana every 2 sec to party members within 30 yards. (8 Min Cooldown)'],
+        [22458, 'Equip: Harmful spell casts have a chance to deal 92 Arcane or Shadow damage.'],
+    ];
+    for (const [id, reported] of cases) {
+        const fixture = { id, stats: [], bonusStats: [] };
+        const prefix = reported.slice(0, reported.search(/\d/));
+        for (const spell of [reported, reported.replace(/\d+/, '999')]) {
+            for (const bonusIds of [undefined, [1]]) {
+                const effects = tooltipStats({ ...fixture, spells: [spell, spell], bonusIds }).effects;
+                assert.deepEqual(effects.filter(line => line.startsWith(prefix)), [spell], `Item ${id}`);
+            }
+        }
+    }
+    const newUse = 'Use: Places a Mana Spring Totem that restores 45 Mana to party members every 2 sec. (8 Min Cooldown)';
+    const uses = tooltipStats({ id: 20503, stats: [], spells: [newUse], bonusStats: [] }).effects;
+    assert.deepEqual(uses.filter(line => line.startsWith('Use:')), [newUse]);
+});
+
+test('reported stats are styled and deduplicated without an item-specific correction', () => {
+    const item = { id: -1, stats: ['+45 Stamina', '+45 Stamina', '+19 Spell Power', '+3 Mana Regeneration per 5 sec'],
+        spells: ['Equip: +19 Spell Damage.', 'Equip: Restores 3 mana per 5 sec.'], bonusStats: [] };
+    assert.deepEqual(tooltipStats(item), {
+        base: ['+45 Stamina'], effects: ['Equip: Increases damage and healing done by magical spells and effects by up to 19.',
+            'Equip: Restores 3 mana per 5 sec.'],
+    });
+    const cowl = { ...item, id: 280072, stats: ['+24 Spell Damage'], spells: [] };
+    assert.deepEqual(tooltipStats(cowl).effects, ['Equip: Increases damage done by magical spells and effects by up to 24.']);
+    const drape = { ...cowl, id: 272413, stats: ['+12 Spell Damage', '+34 Spell Healing', '+5 Mana Per 5 Sec'] };
+    assert.deepEqual(tooltipStats(drape).effects, [
+        'Equip: Increases healing done by up to 34 and damage done by up to 12 for all magical spells and effects.',
+        'Equip: Restores 5 mana per 5 sec.',
+    ]);
+    const rating = { ...cowl, id: 11726, stats: ['+28 Critical Strike'] };
+    assert.deepEqual(tooltipStats(rating).effects, ['Equip: Improves your chance to critical strike by 2.0%.',
+        'Equip: Reduces the hit chance of Fear effects against you by 4%.']);
+});
+
+test('gear guide tooltips use the latest observed Blizzard fields', () => {
+    const item = { id: 272413, name: 'Drape of Recovery', stats: [], spells: [], bonusStats: [] };
+    globalThis.__OBSERVED_ITEM_TOOLTIPS__ = { [item.id]: { name: item.name, stats: ['+34 Spell Healing', '+12 Spell Damage'], spells: [] } };
+    try {
+        assert.match(tooltipStats(withObservedTooltip(item)).effects[0], /34 and damage done by up to 12/);
+        const existing = { ...item, stats: ['+27 Spell Power'] };
+        assert.deepEqual(withObservedTooltip(existing), existing);
+    } finally {
+        delete globalThis.__OBSERVED_ITEM_TOOLTIPS__;
+    }
+});
+
+test('guide proc fallbacks keep verified ranges, radii, and tick values', () => {
+    const guide = id => tooltipStats({ id, stats: [], spells: [], bonusStats: [] }).effects.join('\n');
+    assert.match(guide(3416), /420 Holy damage.*15 yds/);
+    assert.match(guide(9492), /152 to 172 Nature damage.*\(5 Min Cooldown\)/);
+    assert.match(guide(10455), /6 yard radius.*140 Nature damage every 2 sec.*\(10 Min Cooldown\)/);
+    assert.match(guide(11923), /40 yds for 1082 to 1270/);
+    assert.match(guide(10761), /34 to 50 Frost damage/);
+    assert.match(guide(13982), /22 to 33 Frost damage/);
+    assert.match(guide(13348), /150 Shadow damage and dealing 34 damage every 2 sec/);
+    assert.match(guide(279480), /14 Physical damage every 2 sec for 20 sec/);
+    assert.match(guide(285275), /1 to 11 Fire damage/);
 });
 
 test('item level earns three quarters of the available credit, with the remaining quarter earned through the BiS guide', () => {

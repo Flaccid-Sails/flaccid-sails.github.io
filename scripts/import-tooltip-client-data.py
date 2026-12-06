@@ -33,7 +33,8 @@ SPELL_TOKENS = {
     "4696": {"$o1": "2394"},
     "6622": {"$ghis:her;": "their"},
     "6681": {"${$x1-1}": "1", "${$f*100}": "50"},
-    "10455": {"in a $a1 yard radius ": ""},
+    # Player-captured Forever tooltips supply the radius for this area trigger.
+    "10455": {"$a1": "6"},
     "274152": {"$r": "15"},
 }
 

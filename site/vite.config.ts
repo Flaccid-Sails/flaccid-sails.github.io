@@ -29,8 +29,7 @@ async function readObservedTooltips() {
     const tooltips: Record<number, ObservedTooltip> = {};
     for (const profile of profiles.sort((a, b) => (b.fetchedAt ?? 0) - (a.fetchedAt ?? 0))) {
         for (const item of profile.equipment ?? []) {
-            const hasWeaponStats = item.itemClass === 'Weapon' && item.stats?.length;
-            if ((!item.spells?.length && !hasWeaponStats) || item.bonusIds?.length || tooltips[item.id]) continue;
+            if ((!item.spells?.length && !item.stats?.length) || item.bonusIds?.length || tooltips[item.id]) continue;
             tooltips[item.id] = { name: item.name, stats: item.stats ?? [], spells: item.spells ?? [] };
         }
     }

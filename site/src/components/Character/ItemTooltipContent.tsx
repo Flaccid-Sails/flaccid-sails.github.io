@@ -5,7 +5,7 @@ import type { TalentBuild } from '@src/models/Talents';
 import { Images, imageUrl, itemIcon } from '@src/utils/images';
 import { activeBisSpec, itemGuideRanks } from '@src/utils/bis';
 import { gearRating, projectedEquip } from '@src/utils/gear-rating';
-import { itemSetFor, itemTooltipData, tooltipStats, withGuideMetadata, withObservedTooltip } from '@src/utils/item-tooltip-data';
+import { itemSetFor, itemTooltipData, tooltipArmor, tooltipRequirements, tooltipStats, withGuideMetadata, withObservedTooltip } from '@src/utils/item-tooltip-data';
 import { transmogName } from '@src/utils/item-text';
 import specIcons from '@src/data/spec-icons.json';
 
@@ -48,14 +48,10 @@ export function ItemTooltipContent({ item, label, player, equipment, talentBuild
     const binding = item.binding ?? (guideSpec ? data?.binding
         : data?.binding?.startsWith('Binds when') ? 'Soulbound' : data?.binding);
     const itemLevel = item.itemLevel > 0 ? item.itemLevel : data?.level;
-    const armor = item.armor ?? data?.armor;
+    const armor = tooltipArmor(item, base);
     const inventory = item.inventoryType || data?.inventory || label;
     const subtype = item.itemSubclass && item.itemSubclass !== 'Miscellaneous' ? item.itemSubclass : data?.type;
-    const requirements = [...new Set([...item.requirements,
-        data?.requiresLevel ? `Requires Level ${data.requiresLevel}` : '',
-        data?.requirement ? `Requires ${data.requirement}` : '',
-        data?.classes?.length ? 'Classes: ' + data.classes.join(', ') : '',
-    ].filter(Boolean))];
+    const requirements = tooltipRequirements(item);
 
     return <>
         <div className='item-tooltip-pane'>

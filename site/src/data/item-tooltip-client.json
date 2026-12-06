@@ -71,7 +71,7 @@
   "9492": {"cooldown":300.0},
   "9538": {"unique":"Unique-Equipped"},
   "10418": {"unique":"Unique-Equipped","cooldown":600.0},
-  "10455": {"unique":"Unique","resolvedEffects":{"use_1":"Use: Creates a cloud of poison around the caster. Enemies inside the cloud suffer 140 Nature damage every 2 sec. Deals 2 times as much damage to Trolls. Lasts for 20 sec."},"cooldown":600.0},
+  "10455": {"unique":"Unique","resolvedEffects":{"use_1":"Use: Creates a cloud of poison in a 6 yard radius around the caster. Enemies inside the cloud suffer 140 Nature damage every 2 sec. Deals 2 times as much damage to Trolls. Lasts for 20 sec."},"cooldown":600.0},
   "10518": {"cooldown":1800.0},
   "10634": {"unique":"Unique-Equipped"},
   "10659": {"unique":"Unique-Equipped"},
