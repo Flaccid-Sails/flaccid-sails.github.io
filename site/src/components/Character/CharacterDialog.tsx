@@ -62,7 +62,7 @@ export function CharacterDialog({ players }: Props) {
             cancelClose();
             setGuideSelection(undefined);
             setOpenHistory(undefined);
-            setSelected(character);
+            setSelected({ ...character });
         });
     }, [cancelClose]);
 
@@ -78,9 +78,11 @@ export function CharacterDialog({ players }: Props) {
         let active = true;
         setDetails(undefined);
         setFailed(false);
-        void readCharacterProfile<CharacterDetails>(realm, name).then(profile => {
+        void readCharacterProfile(realm, name, (profile: CharacterDetails) => {
+            if (!Array.isArray(profile?.equipment) || !profile.statistics) throw new Error('Missing character details');
+            return profile;
+        }).then(profile => {
             if (!active) return;
-            if (!profile.equipment || !profile.statistics) throw new Error('Missing character details');
             const result = player?.talentsAvailable === false ? { ...profile, talentBuilds: undefined } : profile;
             setDetails(result);
             if (player?.id && profile.gearArchiveFile) {
