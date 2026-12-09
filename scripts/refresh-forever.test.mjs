@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { BlizzardError } from './blizzard-client.mjs';
+import { BlizzardError, createBlizzardClient } from './blizzard-client.mjs';
 import { refreshForever } from './refresh-forever.mjs';
 
 const args = ['--allow-authenticated-blizzard', '--from-env', '--require-roster'];
@@ -29,7 +29,7 @@ async function fixture(t) {
     await mkdir(join(directory, 'data'));
     await writeFile(join(directory, 'config/collection-policy.json'), JSON.stringify({
         detailedLevel: 60, detailsRefreshHours: 3, inactiveAfterDays: 14, inactiveRefreshHours: 168,
-        maxCharactersPerRun: 40, blizzardRequestIntervalMs: 750, maxRetries: 2,
+        maxCharactersPerRun: 40, blizzardRequestIntervalMs: 750, maxBlizzardRequestsPerRun: 1000, maxRetries: 2,
     }));
     await writeFile(join(directory, 'data/talents.json'), JSON.stringify({ schemaVersion: 1, classes: {} }));
     return directory;
@@ -41,6 +41,7 @@ test('CI collects from injected credentials without an env file and persists onl
         assert.equal(options.clientId, environment.BLIZZARD_CLIENT_ID);
         assert.equal(options.clientSecret, environment.BLIZZARD_CLIENT_SECRET);
         assert.equal(options.intervalMs, 750);
+        assert.equal(options.maxRequests, 1000);
         assert.equal(options.maxRetries, 2);
         return clientFactory();
     } });
@@ -208,6 +209,22 @@ test('deployment requires a fresh roster and never replaces the saved snapshot o
             else await assert.rejects(readFile(path), { code: 'ENOENT' });
         });
     }
+});
+
+test('refresh logs progress and request counts without logging credentials or remote bodies', async t => {
+    const directory = await fixture(t);
+    const logs = [];
+    await refreshForever({ args, environment, directory, onProgress: message => logs.push(message),
+        clientFactory: options => createBlizzardClient({ ...options, sleep: async () => {}, fetchImpl: async url => {
+            if (new URL(url).pathname === '/token') return Response.json({ access_token: 'fixture-private-token' });
+            return Response.json(await clientFactory().get(new URL(url).pathname));
+        } }) });
+    const output = logs.join('\n');
+    assert.match(output, /Blizzard roster available: 1 players; 0 character profiles queued/);
+    assert.match(output, /Blizzard usage: 3 requests \(0 retries\); 0 item cache hits/);
+    assert.match(output, /Saved guild snapshot/);
+    for (const secret of [environment.BLIZZARD_CLIENT_SECRET, 'fixture-private-token', 'synthetic-remote-token'])
+        assert.ok(!output.includes(secret));
 });
 
 test('the CLI reports a rejected token request safely and keeps the published snapshot', async t => {

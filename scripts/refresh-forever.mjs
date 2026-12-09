@@ -3,7 +3,8 @@ import { createHash } from 'node:crypto';
 import { parseEnv } from 'node:util';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { BlizzardError, createBlizzardClient } from './blizzard-client.mjs';
+import { BlizzardError, BlizzardLimitError, createBlizzardClient } from './blizzard-client.mjs';
+import { openLookupCache } from './lookup-cache.mjs';
 import { collectForever, sameGuild } from './forever-data.mjs';
 import { guildContentHash } from './deployment-plan.mjs';
 import { recordEquipment, recordGearScore } from './gear-history.mjs';
@@ -72,7 +73,7 @@ export async function publishForever(data, catalog, output) {
 }
 
 export async function refreshForever({ args = process.argv.slice(2), environment = process.env,
-    directory = process.cwd(), clientFactory = createBlizzardClient } = {}) {
+    directory = process.cwd(), clientFactory = createBlizzardClient, onProgress = console.log } = {}) {
     // Building and importing these modules never reads credentials or authenticates.
     // The caller must obtain human consent before invoking this explicit command.
     if (!args.includes('--allow-authenticated-blizzard'))
@@ -90,6 +91,7 @@ export async function refreshForever({ args = process.argv.slice(2), environment
         throw new RefreshError('Configure BLIZZARD_GUILD_ID and BLIZZARD_GUILD_SLUG first.');
     if (!env.BLIZZARD_CLIENT_ID || !env.BLIZZARD_CLIENT_SECRET)
         throw new RefreshError('Blizzard client credentials are required from the selected source.');
+    const started = performance.now();
     const output = resolve(directory, 'site/public/data');
     let previous;
     try { previous = JSON.parse(await readFile(resolve(output, 'snapshot.json'), 'utf8')); }
@@ -106,22 +108,36 @@ export async function refreshForever({ args = process.argv.slice(2), environment
     }
     const policy = JSON.parse(await readFile(resolve(directory, 'config/collection-policy.json'), 'utf8'));
     const catalog = JSON.parse(await readFile(resolve(directory, 'data/talents.json'), 'utf8'));
+    const cache = await openLookupCache(directory, 'blizzard-forever');
+    const log = message => onProgress(`[${((performance.now() - started) / 1000).toFixed(1)}s] ${message}`);
+    log(`Loaded ${Object.keys(profiles).length} saved character profiles.`);
     const client = clientFactory({ clientId: env.BLIZZARD_CLIENT_ID,
-        clientSecret: env.BLIZZARD_CLIENT_SECRET, region: configuration.region,
-        intervalMs: policy.blizzardRequestIntervalMs, maxRetries: policy.maxRetries });
+        clientSecret: env.BLIZZARD_CLIENT_SECRET, region: configuration.region, cache, onProgress: log,
+        intervalMs: policy.blizzardRequestIntervalMs, maxRetries: policy.maxRetries,
+        maxRequests: policy.maxBlizzardRequestsPerRun });
     const wowheadCache = policy.wowheadItemLevelFallback === false ? undefined : await openWowheadCache(directory, profiles);
-    const data = await collectForever({ client, configuration, policy, previous, profiles, wowheadCache });
-    if (args.includes('--require-roster') && data.sources.blizzard.roster !== 'available')
+    const requireRoster = args.includes('--require-roster');
+    let data;
+    try {
+        data = await collectForever({ client, configuration, policy, previous, profiles, wowheadCache, requireRoster, onProgress: log });
+    } finally {
+        if (client.stats) {
+            const { requests, retries, itemCacheHits, byOperation } = client.stats;
+            const breakdown = Object.entries(byOperation).map(([operation, count]) => `${operation}: ${count}`).join(', ');
+            log(`Blizzard usage: ${requests} requests (${retries} retries); ${itemCacheHits} item cache hits. ${breakdown}`.trimEnd());
+        }
+    }
+    if (requireRoster && data.sources.blizzard.roster !== 'available')
         throw new RefreshError('A fresh guild roster is required for deployment.');
     const snapshot = await publishForever(data, catalog, output);
-    console.log(`Saved guild snapshot: ${snapshot.players.length} players; guild roster ${snapshot.sources.blizzard.roster}; Warcraft Logs not connected.`);
+    log(`Saved guild snapshot: ${snapshot.players.length} players; guild roster ${snapshot.sources.blizzard.roster}; Warcraft Logs not connected.`);
     return snapshot;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
     refreshForever().catch(error => {
         // Do not print arbitrary exceptions from filesystem, fetch, or remote JSON.
-        const reason = error instanceof BlizzardError || error instanceof RefreshError
+        const reason = error instanceof BlizzardError || error instanceof BlizzardLimitError || error instanceof RefreshError
             ? error.message : 'Check the configuration, saved data, and Blizzard response format.';
         console.error(`Forever refresh failed. ${reason} The previous snapshot was retained.`);
         process.exitCode = 1;

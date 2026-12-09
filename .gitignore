@@ -5,6 +5,7 @@ site-assets/
 site/public/data/
 .cache/site-deployment/
 .cache/wowhead-forever/
+.cache/blizzard-forever/
 .env
 .env.*
 !.env.example

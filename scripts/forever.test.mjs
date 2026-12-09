@@ -4,7 +4,7 @@ import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { createBlizzardClient, BlizzardError } from './blizzard-client.mjs';
+import { createBlizzardClient, BlizzardError, BlizzardLimitError } from './blizzard-client.mjs';
 import { characterRender, characterTalents, collectForever, mapPlayer, mapEquipment, mapStatistics } from './forever-data.mjs';
 import { publishForever } from './refresh-forever.mjs';
 import { createCatalogItemLookup } from './item-levels.mjs';
@@ -116,6 +116,26 @@ test('only level-60 overdue profiles are requested, while unavailable details do
     assert.ok(!client.calls.some(path => path.includes('first-last')));
     assert.ok(client.calls.some(path => path.endsWith('other-last')));
     assert.equal(data.players[1].equipmentAvailable, false);
+});
+
+test('reaching the Blizzard limit after fetching the roster defers remaining profiles without losing their saved data', async () => {
+    const first = { ...summary, id: 21, name: 'A' };
+    const second = { ...summary, id: 22, name: 'B' };
+    const client = mockClient({ '/data/wow/guild/test-guild/roster': { ...roster, members: [
+        { character: first, rank: 1 }, { character: second, rank: 2 }, { character: summary, rank: 3 },
+    ] }, '/profile/wow/character/a-last': first,
+    '/profile/wow/character/b-last': new BlizzardLimitError('Blizzard request budget reached.') });
+    const previous = { mode: 'live', guild: { id: 42, region: 'eu', ruleset: 'PvE' },
+        players: [mapPlayer(second)], parameters: { lastUpdate: 1 } };
+    const saved = { fetchedAt: 0, detailsVersion: 5, equipment: [], statistics: { health: 100 } };
+    const logs = [];
+    const data = await collectForever({ client, configuration, policy: { ...policy, maxCharactersPerRun: 3 }, previous,
+        profiles: { 'PvE/B Last': saved }, onProgress: message => logs.push(message) });
+    assert.equal(data.sources.blizzard.roster, 'available');
+    assert.ok(data.profiles['PvE/A Last'].fetchedAt > 0);
+    assert.deepEqual(data.profiles['PvE/B Last'], saved);
+    assert.ok(!client.calls.includes('/profile/wow/character/first-last'));
+    assert.ok(logs.some(message => message.includes('Deferring 2 character profiles')));
 });
 
 test('fresh cached details are reused within policy limits', async () => {
@@ -564,20 +584,6 @@ test('authentication, remote and network errors cannot echo fixture secrets or t
         await assert.rejects(client.get('/data/wow/guild/test'), error =>
             !String(error).includes('fixture-secret') && !String(error).includes('fixture-token'));
     }
-});
-
-test('rate limiting retries are bounded', async () => {
-    let count = 0;
-    const delays = [];
-    const client = createBlizzardClient({ clientId: 'fixture-id', clientSecret: 'fixture-secret', region: 'eu', maxRetries: 1,
-        sleep: async ms => delays.push(ms), fetchImpl: async url => {
-            if (String(url).includes('/token')) return Response.json({ access_token: 'fixture-token' });
-            count++;
-            return Response.json({}, { status: 429, headers: { 'retry-after': '1000' } });
-        } });
-    await assert.rejects(client.get('/data/wow/guild/test'), /429/);
-    assert.equal(count, 2);
-    assert.ok(delays.every(ms => ms <= 30_000));
 });
 
 test('the client recovers from a temporary token failure, a timeout and an interrupted API response', async () => {

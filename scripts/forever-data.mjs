@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { BlizzardError } from './blizzard-client.mjs';
+import { BlizzardError, BlizzardLimitError, itemIcon } from './blizzard-client.mjs';
 import { createCatalogItemLookup } from './item-levels.mjs';
 import { recordEquipment, recordGearScore } from './gear-history.mjs';
 import { planCharacterRefresh } from './collection-policy.mjs';
@@ -179,9 +179,7 @@ async function refreshCharacter(rosterPlayer, rosterCharacter, saved, optional, 
         const media = new Map();
         for (const item of equipment.equipped_items ?? []) {
             if (!item.media?.key?.href || media.has(item.item.id)) continue;
-            const result = await optional(item.media.key.href);
-            const icon = result?.assets?.find(asset => asset.key === 'icon')?.value;
-            if (icon && /^https:\/\/(?:[^/]+\.blizzard\.com|render\.worldofwarcraft\.com)\//.test(icon)) media.set(item.item.id, icon);
+            media.set(item.item.id, itemIcon(await optional(item.media.key.href)));
         }
         profile.equipment = mapEquipment(equipment, media);
         for (const [index, item] of profile.equipment.entries()) {
@@ -214,7 +212,8 @@ async function refreshCharacter(rosterPlayer, rosterCharacter, saved, optional, 
     return { key, player, profile };
 }
 
-export async function collectForever({ client, configuration, policy, previous, profiles = {}, wowheadCache, now = Date.now() }) {
+export async function collectForever({ client, configuration, policy, previous, profiles = {}, wowheadCache,
+    now = Date.now(), requireRoster = false, onProgress = () => {} }) {
     const path = `/data/wow/guild/${encodeURIComponent(configuration.guildSlug)}`;
     const optional = async url => {
         try { return await client.get(url); }
@@ -223,6 +222,7 @@ export async function collectForever({ client, configuration, policy, previous, 
             throw error;
         }
     };
+    onProgress('Checking the Blizzard guild summary and roster.');
     const guild = await optional(path);
     if (guild && guild.id !== configuration.guildId) throw new Error('The configured guild ID does not match Blizzard.');
     const roster = await optional(guild?.roster?.href ?? `${path}/roster`);
@@ -252,8 +252,11 @@ export async function collectForever({ client, configuration, policy, previous, 
             ? [[key, { fetchedAt: saved.fetchedAt, lastLogin: player.lastLogin > 0 ? player.lastLogin : now }]] : [];
     }));
     const lookupItemLevel = createCatalogItemLookup({ region: configuration.region, optional, useWowhead: policy.wowheadItemLevelFallback, wowheadCache });
-    const refreshCandidates = planCharacterRefresh(players, cache, policy, now);
-    for (const player of refreshCandidates) {
+    const rosterStatus = roster ? 'available' : hasSavedRoster ? 'cached' : 'unavailable';
+    const refreshCandidates = requireRoster && !roster ? [] : planCharacterRefresh(players, cache, policy, now);
+    onProgress(`Blizzard roster ${rosterStatus}: ${players.length} players; ${refreshCandidates.length} character profiles queued.`);
+    for (const [index, player] of refreshCandidates.entries()) {
+        onProgress(`Refreshing character profile ${index + 1}/${refreshCandidates.length}.`);
         try {
             const key = `${player.realm}/${player.name}`;
             const refreshed = await refreshCharacter(player, rosterById.get(player.id), characterProfiles[key],
@@ -264,6 +267,11 @@ export async function collectForever({ client, configuration, policy, previous, 
                 characterProfiles[refreshed.key] = refreshed.profile;
             }
         } catch (error) {
+            if (error instanceof BlizzardLimitError && roster) {
+                // Keep the fresh roster and completed profiles; never save a half-refreshed character.
+                onProgress(`${error.message} Deferring ${refreshCandidates.length - index} character profiles.`);
+                break;
+            }
             if (!(error instanceof BlizzardError && error.transient && error.operation !== 'authentication')) throw error;
             console.warn(`Deferred details for character ${player.id}. ${error.message}`);
         }
@@ -280,7 +288,7 @@ export async function collectForever({ client, configuration, policy, previous, 
             lastUpdate: roster ? now / 1000 : hasSavedRoster ? previous.parameters.lastUpdate : undefined
         },
         sources: {
-            blizzard: { roster: roster ? 'available' : hasSavedRoster ? 'cached' : 'unavailable', checkedAt: new Date(now).toISOString() },
+            blizzard: { roster: rosterStatus, checkedAt: new Date(now).toISOString() },
             warcraftLogs: { status: 'unavailable' }
         },
     };

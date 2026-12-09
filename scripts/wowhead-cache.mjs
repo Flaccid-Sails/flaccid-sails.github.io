@@ -1,28 +1,7 @@
-import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { openLookupCache } from './lookup-cache.mjs';
 
-// Separate files allow different items to be updated independently, even if a
-// later character or deployment fails. Only public Forever item data goes here.
 export async function openWowheadCache(directory, profiles) {
-    const root = join(directory, '.cache', 'wowhead-forever');
-    await mkdir(root, { recursive: true });
-    const cache = {
-        async get(key) {
-            try { return JSON.parse(await readFile(join(root, `${key}.json`), 'utf8')); }
-            catch (error) { if (error.code !== 'ENOENT') throw error; }
-        },
-        async set(key, value) {
-            const file = join(root, `${key}.json`);
-            const temporary = file + '.' + randomUUID() + '.tmp';
-            try {
-                await writeFile(temporary, JSON.stringify(value));
-                await rename(temporary, file);
-            } finally {
-                await rm(temporary, { force: true });
-            }
-        },
-    };
+    const cache = await openLookupCache(directory, 'wowhead-forever');
 
     // Older snapshots already contain successful Wowhead lookups. Use their
     // profile timestamps only to seed missing entries, never to renew a hit.
