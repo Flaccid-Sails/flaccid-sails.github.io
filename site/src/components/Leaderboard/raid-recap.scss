@@ -1,0 +1,166 @@
+.raid-recap {
+    --raid-text: #f0dfb8;
+    --raid-gold: #f5d485;
+    --raid-muted: #c7b497;
+    display: grid;
+    gap: 12px;
+}
+
+.raid-recap-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.raid-recap-header h2 {
+    margin: 0;
+    color: var(--raid-gold);
+    font-size: 24px;
+    font-weight: normal;
+    line-height: 1.15;
+    text-shadow: 1px 2px 3px #000;
+}
+
+.raid-recap-header p,
+.raid-recap-empty,
+.raid-recap-award p {
+    margin: 4px 0 0;
+    color: var(--raid-muted);
+    font-size: 14px;
+    line-height: 1.35;
+}
+
+.raid-recap-empty {
+    padding: 8px 0 0;
+    border-top: 1px solid #aa864760;
+}
+
+.raid-recap a {
+    color: var(--raid-gold);
+    font-size: 13px;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.raid-recap-source {
+    margin-inline-start: auto;
+}
+
+.raid-recap-awards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+    gap: 1px;
+    margin: 0;
+    padding: 1px;
+    border: 1px solid #8b6c3a;
+    background: #624826;
+    list-style: none;
+}
+
+.raid-recap-award {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    min-width: 0;
+    padding: 14px 12px;
+    color: var(--raid-text);
+    background: #19130e url("/assets/UIFrame-Neutral-Background.webp") left top / 220px 220px repeat;
+    box-shadow: inset 0 0 16px #000b;
+}
+
+.raid-recap-award h4 {
+    margin: 0 0 4px;
+    color: var(--raid-gold);
+    font-size: 14px;
+    font-weight: normal;
+}
+
+.raid-recap-award strong {
+    display: block;
+    overflow-wrap: anywhere;
+    font-size: 18px;
+    font-weight: normal;
+    line-height: 1.2;
+    text-shadow: 1px 1px 2px black;
+}
+
+.raid-recap-icon {
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 42px;
+    width: 42px;
+    height: 42px;
+    padding: 3px;
+    background: url("/assets/character-window/equipment-frames/ui-character-info-gearslot-c60-2x.webp") center / 100% 100% no-repeat;
+}
+
+.raid-recap-icon img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+@media (width <= 560px) {
+    .raid-recap { padding-inline: 16px; }
+    .raid-recap-header { flex-wrap: wrap; }
+    .raid-recap-source { margin-inline-start: 54px; }
+}
+
+.raid-recap-collections {
+    display: grid;
+    gap: 5px;
+}
+
+.raid-recap-collection > summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 34px;
+    padding: 4px 12px;
+    border: 0 solid transparent;
+    border-inline-width: 7px;
+    border-image: url("/assets/gear-guide/picker.webp") 0 16 fill / 0 7px stretch;
+    color: var(--raid-gold);
+    cursor: var(--wow-cursor), pointer;
+    list-style: none;
+}
+
+.raid-recap-collection > summary::-webkit-details-marker { display: none; }
+
+.raid-recap-collection > summary::after {
+    width: 23px;
+    height: 23px;
+    background: url("/assets/gear-guide/arrow.webp") center / contain no-repeat;
+    content: "";
+}
+
+.raid-recap-collection[open] > summary::after {
+    background-image: url("/assets/gear-guide/arrow-open.webp");
+}
+
+.raid-recap-collection > summary span {
+    margin-inline-start: auto;
+    color: var(--raid-muted);
+    font-size: 13px;
+}
+
+.raid-recap-collection .raid-recap-awards {
+    gap: 5px;
+    padding: 5px 0;
+    border: 0;
+    background: transparent;
+}
+
+.raid-recap-collection .raid-recap-award {
+    border: 1px solid #6f542c;
+}
+
+.raid-recap-tie {
+    margin-top: 5px;
+}
+
+.raid-recap-tie summary {
+    color: var(--raid-gold);
+    font-size: 13px;
+    cursor: var(--wow-cursor), pointer;
+}

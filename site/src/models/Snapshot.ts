@@ -19,5 +19,6 @@ export interface Snapshot {
     characterIndexFile: string;
     reportIndexFile: string;
     dashboardFile: string;
+    raidRecapFile?: string;
     talentCatalogFile: string;
 }

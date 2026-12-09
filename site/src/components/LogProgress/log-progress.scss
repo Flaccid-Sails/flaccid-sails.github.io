@@ -88,7 +88,7 @@
     inset: 0 auto 0 246px;
     z-index: 2;
     width: 12px;
-    background: url('/src/assets/legacy/divider.webp') center / 100% 100% no-repeat;
+    background: url('/assets/legacy/divider.webp') center / 100% 100% no-repeat;
     content: '';
     pointer-events: none;
 }
@@ -185,7 +185,7 @@
     min-width: 0;
     padding: 7px 5px 9px;
     border: 10px solid transparent;
-    border-image: url('/src/assets/legacy/summary-card.webp') 20 fill / 10px stretch;
+    border-image: url('/assets/legacy/summary-card.webp') 20 fill / 10px stretch;
     text-align: center;
     text-shadow: 1px 1px 2px #000;
 

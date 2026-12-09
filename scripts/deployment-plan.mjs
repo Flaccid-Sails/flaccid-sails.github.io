@@ -37,12 +37,13 @@ export async function planDeployment({ directory = process.cwd(), basePath = '/'
     const files = ['package.json', 'package-lock.json', 'site/index.html', 'site/package.json',
         'site/tsconfig.json', 'site/vite.config.ts', 'scripts/prepare-data.mjs',
         'scripts/build-image-sw.mjs', 'scripts/refresh-forever.mjs', 'scripts/deployment-plan.mjs'];
+    const externalArtwork = new Set(artworkBaseUrl ? ['site/public/assets', 'site/public/icons'] : []);
     async function collect(path) {
         for (const entry of await readdir(resolve(directory, path), { withFileTypes: true })) {
             const file = `${path}/${entry.name}`;
             // Only inspect public assets and frontend source, never env files or
             // generated data history, dependencies, build outputs, or credentials.
-            if (entry.name.startsWith('.') || file === 'site/public/data') continue;
+            if (entry.name.startsWith('.') || file === 'site/public/data' || externalArtwork.has(file)) continue;
             if (entry.isDirectory()) await collect(file);
             else if (entry.isFile()) files.push(file);
             else throw new Error(`Unsupported build input: ${file}`);

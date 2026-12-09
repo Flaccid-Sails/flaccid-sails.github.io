@@ -1,0 +1,112 @@
+import { summarizeRaidRecap } from './raid-recap.mjs';
+
+const host = 'https://forever.warcraftlogs.com';
+const launchRaids = new Set(['barrow deeps', 'hyjal summit', "onyxia's lair"]);
+const reportList = `query RaidReports($guild: Int!) {
+    reportData { reports(guildID: $guild, limit: 25) {
+        data { code visibility zone { id name } }
+    }}
+}`;
+const reportFights = `query RaidFights($code: String!) {
+    reportData { report(code: $code) {
+        title
+        masterData { actors(type: "Player") { id name server } }
+        fights { id encounterID name difficulty startTime endTime inProgress kill bossPercentage friendlyPlayers }
+    }}
+}`;
+const reportEvents = `query RaidEvents($code: String!, $fights: [Int]!, $start: Float, $end: Float!, $filter: String!) {
+    reportData { report(code: $code) {
+        events(dataType: All, filterExpression: $filter, fightIDs: $fights, startTime: $start, endTime: $end, limit: 1000) {
+            data nextPageTimestamp
+        }
+    }}
+}`;
+
+const encounterEvents = 'type = "death" or type = "interrupt" or type = "dispel" or type = "resurrect"';
+
+async function requestJson(fetch, url, init) {
+    const response = await fetch(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(15_000) });
+    if (!response.ok) throw new Error('Warcraft Logs request failed.');
+    return response.json();
+}
+
+export async function collectRaidRecap(environment, fetch = globalThis.fetch) {
+    const guild = Number(environment.WARCRAFT_LOGS_GUILD_ID);
+    const id = environment.WARCRAFT_LOGS_CLIENT_ID;
+    const secret = environment.WARCRAFT_LOGS_CLIENT_SECRET;
+    if (!guild || !id || !secret) return undefined;
+    if (!Number.isInteger(guild) || guild < 1) throw new Error('Invalid Warcraft Logs guild ID.');
+    const zoneIds = new Set((environment.WARCRAFT_LOGS_ZONE_IDS || '').split(',').map(Number).filter(value => value > 0));
+    const { access_token: token } = await requestJson(fetch, 'https://www.warcraftlogs.com/oauth/token', {
+        method: 'POST',
+        headers: { Authorization: 'Basic ' + Buffer.from(`${id}:${secret}`).toString('base64') },
+        body: new URLSearchParams({ grant_type: 'client_credentials' }),
+    });
+    if (!token) throw new Error('Warcraft Logs did not return a token.');
+
+    async function graphql(query, variables) {
+        const payload = await requestJson(fetch, host + '/api/v2/client', {
+            method: 'POST',
+            headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ query, variables }),
+        });
+        if (payload.errors?.length || !payload.data?.reportData) throw new Error('Warcraft Logs query failed.');
+        return payload.data.reportData;
+    }
+
+    const { reports } = await graphql(reportList, { guild });
+    const raidReports = reports.data.filter(({ visibility, zone }) => {
+        if (visibility !== 'public' || !zone) return false;
+        return zoneIds.size ? zoneIds.has(zone.id) : launchRaids.has(zone.name.toLowerCase().replaceAll('’', "'"));
+    });
+    const collected = [];
+    for (const code of new Set(raidReports.map(report => report.code))) {
+        const { report } = await graphql(reportFights, { code });
+        if (!report) throw new Error('Warcraft Logs report became unavailable.');
+        const actors = new Map(report.masterData.actors.map(actor => [actor.id, actor]));
+        const fights = report.fights.filter(fight => fight.encounterID > 0 && !fight.inProgress &&
+            typeof fight.kill === 'boolean' && fight.endTime > fight.startTime).sort((a, b) => a.startTime - b.startTime);
+        if (!fights.length) continue;
+        const pulls = fights.map(fight => ({
+            id: fight.id, encounterId: fight.encounterID, name: fight.name,
+            kill: fight.kill, bossPercentage: fight.bossPercentage, difficulty: fight.difficulty,
+            duration: fight.endTime - fight.startTime,
+            players: (fight.friendlyPlayers ?? []).map(id => actors.get(id)).filter(Boolean),
+            deaths: [], utility: [],
+        }));
+        const end = Math.max(...fights.map(fight => fight.endTime));
+        let start = Math.min(...fights.map(fight => fight.startTime));
+        const seenEvents = new Set();
+        while (start <= end) {
+            const { report: page } = await graphql(reportEvents, {
+                code, fights: fights.map(fight => fight.id), start, end, filter: encounterEvents,
+            });
+            if (!Array.isArray(page?.events?.data)) throw new Error('Warcraft Logs returned invalid encounter events.');
+            for (const event of page.events.data) {
+                const actorId = event.type === 'death' ? event.targetID : event.sourceID;
+                const actor = actors.get(actorId);
+                if (!actor) continue;
+                const pullIndex = fights.findIndex(fight => event.timestamp >= fight.startTime && event.timestamp <= fight.endTime &&
+                    fight.friendlyPlayers?.includes(actorId));
+                if (pullIndex < 0) continue;
+                const pull = pulls[pullIndex];
+                const key = JSON.stringify([pull.id, event.type, event.timestamp, event.sourceID, event.targetID,
+                    event.abilityGameID, event.extraAbilityGameID]);
+                if (seenEvents.has(key)) continue;
+                seenEvents.add(key);
+                if (event.type === 'death') {
+                    pull.deaths.push({ ...actor, timestamp: event.timestamp });
+                } else {
+                    const target = pull.players.find(player => player.id === event.targetID);
+                    pull.utility.push({ type: event.type, source: actor, target });
+                }
+            }
+            const next = page.events.nextPageTimestamp;
+            if (next == null) break;
+            if (!Number.isFinite(next) || next <= start) throw new Error('Warcraft Logs event pagination did not advance.');
+            start = next;
+        }
+        collected.push({ code, title: report.title, pulls });
+    }
+    return { ...summarizeRaidRecap(collected), guild };
+}

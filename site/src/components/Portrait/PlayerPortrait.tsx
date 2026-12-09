@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from 'react';
 import type { PlayerApiDTO } from '@src/models/PlayerApiDTO';
+import { imageUrl } from '@src/utils/images';
 
 interface Props {
     player?: PlayerApiDTO;
@@ -14,7 +15,7 @@ export function PlayerPortrait({ player, fallback, className, alt = '', children
     const portrait = player?.level === 60 ? player.characterPortrait : undefined;
     const showPortrait = portrait && portrait !== failedUrl;
     const content = <>
-        <img alt={alt} src={showPortrait ? portrait : fallback}
+        <img alt={alt} src={showPortrait ? portrait : imageUrl(fallback)}
             onError={showPortrait ? () => setFailedUrl(portrait) : undefined} />
         {children}
     </>;

@@ -9,6 +9,9 @@ import { collectForever, sameGuild } from './forever-data.mjs';
 import { guildContentHash } from './deployment-plan.mjs';
 import { recordEquipment, recordGearScore } from './gear-history.mjs';
 import { openWowheadCache } from './wowhead-cache.mjs';
+import { collectRaidRecap } from './warcraft-logs-recap.mjs';
+import { rankedGearScores, recordObservedGear } from './ranked-gear-score.mjs';
+import { readGearArchive, removeDepartedGearArchives } from './gear-archive.mjs';
 
 // Use only fixed local messages here. These errors are shown in Actions logs.
 class RefreshError extends Error {}
@@ -35,25 +38,40 @@ export async function publishForever(data, catalog, output) {
         return filename;
     }
     const profiles = { ...data.profiles };
-    const players = data.players.map(player => {
+    const players = await Promise.all(data.players.map(async player => {
         const key = `${player.realm}/${player.name}`;
         const profile = profiles[key];
         const equipped = recordGearScore(undefined, profile?.equipment, player.class);
+        const equippedItemLevel = recordEquipment(undefined, profile?.equipment)?.maximum;
         const gearScoreHistory = profile?.gearScoreHistory ?? equipped;
-        if (gearScoreHistory && !profile.gearScoreHistory) profiles[key] = { ...profile, gearScoreHistory };
         const reported = player.itemLevel >= 0 || player.equippedItemLevel >= 0;
-        if (profile && !reported && !profile.bestGear) {
-            // A cached legacy profile may not have been due for collection yet.
-            const bestGear = recordEquipment(undefined, profile.equipment);
-            if (bestGear) profiles[key] = { ...profiles[key], bestGear };
+        const bestGear = profile?.bestGear ?? recordEquipment(undefined, profile?.equipment);
+        const gearArchive = recordObservedGear(player, profile, data.parameters?.maxLevel);
+        if (profile) {
+            const saved = { ...profile, gearScoreHistory, bestGear, gearArchive: undefined };
+            if (gearArchive && Number.isSafeInteger(player.id) && player.id > 0) {
+                const directory = 'gear-history';
+                const file = `${directory}/${player.id}.json`;
+                const contents = JSON.stringify(gearArchive);
+                const temporary = resolve(output, file + `.${process.pid}.tmp`);
+                await mkdir(resolve(output, directory), { recursive: true });
+                await writeFile(temporary, contents);
+                await rename(temporary, resolve(output, file));
+                saved.gearArchiveFile = file;
+                saved.gearArchiveHash = createHash('sha256').update(contents).digest('hex');
+                delete saved.rankedGearSets;
+            }
+            profiles[key] = saved;
         }
         return {
             ...versionCharacterImages(player, profile),
             gearScore: gearScoreHistory?.maximum,
             equippedGearScore: equipped?.maximum,
-            estimatedEquippedItemLevel: reported ? undefined : profiles[key]?.bestGear?.maximum,
+            ...rankedGearScores(player, { ...profile, gearArchive }, data.parameters?.maxLevel),
+            estimatedCurrentItemLevel: equippedItemLevel,
+            estimatedEquippedItemLevel: reported ? undefined : bestGear?.maximum,
         };
-    });
+    }));
     const characterIndex = {};
     for (const [key, profile] of Object.entries(profiles)) characterIndex[key] = await dataset('characters', profile);
     const snapshot = {
@@ -63,12 +81,18 @@ export async function publishForever(data, catalog, output) {
         logs: {}, zones: [],
         characterIndexFile: await dataset('indexes', characterIndex),
         reportIndexFile: await dataset('indexes', []), dashboardFile: await dataset('indexes', []),
+        raidRecapFile: data.raidRecap && await dataset('indexes', data.raidRecap),
         talentCatalogFile: await dataset('catalog', catalog),
     };
     // Publish the pointer last. A failed fetch or write leaves the previous snapshot usable.
     const temporary = resolve(output, 'snapshot.next.json');
     await writeFile(temporary, JSON.stringify(snapshot));
     await rename(temporary, resolve(output, 'snapshot.json'));
+    if (data.sources?.blizzard?.roster === 'available') {
+        await removeDepartedGearArchives(output, players).catch(error => {
+            console.warn(`Could not remove gear archives for former guild members (${error.code ?? 'unknown error'}).`);
+        });
+    }
     return snapshot;
 }
 
@@ -103,7 +127,8 @@ export async function refreshForever({ args = process.argv.slice(2), environment
         const index = JSON.parse(await readFile(resolve(output, previous.characterIndexFile), 'utf8'));
         for (const [key, file] of Object.entries(index)) {
             if (!/^characters\/[a-f0-9]{64}\.json$/.test(file)) throw new RefreshError('Invalid saved character file.');
-            profiles[key] = JSON.parse(await readFile(resolve(output, file), 'utf8'));
+            const profile = JSON.parse(await readFile(resolve(output, file), 'utf8'));
+            profiles[key] = { ...profile, gearArchive: await readGearArchive(output, profile) };
         }
     }
     const policy = JSON.parse(await readFile(resolve(directory, 'config/collection-policy.json'), 'utf8'));
@@ -129,8 +154,17 @@ export async function refreshForever({ args = process.argv.slice(2), environment
     }
     if (requireRoster && data.sources.blizzard.roster !== 'available')
         throw new RefreshError('A fresh guild roster is required for deployment.');
+    try {
+        data.raidRecap = await collectRaidRecap(env);
+    } catch {
+        console.warn('Warcraft Logs recap refresh failed. Retaining the last available recap.');
+        if (sameGuild(previous, configuration) && /^indexes\/[a-f0-9]{64}\.json$/.test(previous.raidRecapFile)) {
+            const cached = await readFile(resolve(output, previous.raidRecapFile), 'utf8').then(JSON.parse).catch(() => null);
+            if (cached?.guild === Number(env.WARCRAFT_LOGS_GUILD_ID)) data.raidRecap = cached;
+        }
+    }
     const snapshot = await publishForever(data, catalog, output);
-    log(`Saved guild snapshot: ${snapshot.players.length} players; guild roster ${snapshot.sources.blizzard.roster}; Warcraft Logs not connected.`);
+    log(`Saved guild snapshot: ${snapshot.players.length} players; guild roster ${snapshot.sources.blizzard.roster}; ${data.raidRecap?.pulls ?? 0} raid pulls.`);
     return snapshot;
 }
 

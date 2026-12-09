@@ -7,6 +7,12 @@ const dist = fileURLToPath(new URL('../site/dist/', import.meta.url));
 const artworkBase = process.env.ARTWORK_BASE_URL;
 const paths = [];
 
+if (artworkBase) {
+    for (const name of await readdir(new URL('../site/public/assets/', import.meta.url)))
+        await rm(join(dist, 'assets', name), { recursive: true, force: true });
+    await rm(join(dist, 'icons'), { recursive: true, force: true });
+}
+
 async function collect(directory) {
     for (const entry of await readdir(directory, { withFileTypes: true })) {
         const path = join(directory, entry.name);
@@ -19,9 +25,8 @@ await collect(dist);
 paths.sort();
 
 const assets = Object.fromEntries(await Promise.all(paths.map(async path => {
-    const name = relative(dist, path).split('\\').join('/');
     return [
-        artworkBase && name.startsWith('assets/') ? new URL(name, artworkBase).href : name,
+        relative(dist, path).split('\\').join('/'),
         createHash('sha256').update(await readFile(path)).digest('hex').slice(0, 16),
     ];
 })));
@@ -105,8 +110,4 @@ self.addEventListener('message', event => {
 `;
 
 await writeFile(join(dist, 'image-sw.js'), worker);
-if (artworkBase) {
-    for (const name of await readdir(new URL('../site/public/assets/', import.meta.url)))
-        await rm(join(dist, 'assets', name), { recursive: true, force: true });
-}
 console.log(`Prepared image cache for ${paths.length} image files.`);

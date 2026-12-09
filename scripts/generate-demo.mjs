@@ -5,6 +5,8 @@ import { createDemoTalentBuild } from './demo-talents.mjs';
 import { recordGearScore } from './gear-history.mjs';
 import { summarizeReports } from './report-summary.mjs';
 import { collectPlayerLogHistory } from '../site/src/utils/log-progress.ts';
+import { summarizeRaidRecap } from './raid-recap.mjs';
+import { rankedGearScores } from './ranked-gear-score.mjs';
 
 const catalog = JSON.parse(await readFile('data/talents.json', 'utf8'));
 const { outfits } = JSON.parse(await readFile('data/demo-equipment.json', 'utf8'));
@@ -68,6 +70,43 @@ const reports = raidNights.map((title, i) => ({
     })),
 }));
 const playerLogHistory = collectPlayerLogHistory(reports);
+const raidRecap = summarizeRaidRecap(reports.slice(0, 4).map((report, index) => ({
+    code: report.code,
+    title: report.title,
+    pulls: bosses.flatMap((boss, bossIndex) => {
+        const pullCount = index === 3 && bossIndex < 2 ? 1 : 3 + bossIndex;
+        const roster = players.slice(0, 16).filter((_, position) => (position + index + bossIndex) % 4 !== 3);
+        return Array.from({ length: pullCount }, (_, attempt) => {
+            const kill = attempt === pullCount - 1;
+            const first = roster[(attempt + bossIndex) % 4];
+            const second = roster[4 + (index % 2)];
+            const caster = roster.at(-1);
+            const deaths = kill && (attempt + bossIndex + index) % 2 === 0 ? [] : [
+                { name: first.name, timestamp: 31_000 },
+                { name: second.name, timestamp: 50_000 },
+            ];
+            const utility = [
+                { type: 'interrupt', source: roster[(attempt + index) % 4] },
+                { type: 'dispel', source: roster[7 + bossIndex] },
+            ];
+            if (!kill && attempt === 2) {
+                deaths.push({ name: first.name, timestamp: 65_000 });
+                utility.push({ type: 'resurrect', source: caster, target: first });
+            }
+            return {
+                id: bossIndex * 10 + attempt,
+                encounterId: boss.id,
+                name: boss.name,
+                kill,
+                duration: 85_000 + 39_000 * bossIndex + 18_000 * attempt + 7_000 * index,
+                bossPercentage: Math.max(0.6, 43 - attempt * 12 - index * 2 - bossIndex),
+                players: roster,
+                deaths,
+                utility,
+            };
+        });
+    }),
+})));
 const slots = ['HEAD', 'NECK', 'SHOULDER', 'BACK', 'CHEST', 'WRIST', 'HANDS', 'WAIST', 'LEGS', 'FEET', 'FINGER_1', 'FINGER_2', 'TRINKET_1', 'TRINKET_2', 'MAIN_HAND', 'OFF_HAND'];
 const icons = ['inv_helmet_03', 'inv_jewelry_necklace_01', 'inv_shoulder_01', 'inv_misc_cape_01', 'inv_chest_plate01', 'inv_bracer_01', 'inv_gauntlets_01', 'inv_belt_01', 'inv_pants_01', 'inv_boots_01', 'inv_jewelry_ring_01', 'inv_jewelry_ring_02', 'inv_misc_gem_pearl_01', 'inv_misc_gem_pearl_02', 'inv_sword_04', 'inv_shield_04'];
 const characterFiles = {};
@@ -98,6 +137,7 @@ for (const [i, player] of players.entries()) {
         .concat(outfits[player.class].equipment);
     player.gearScore = recordGearScore(undefined, profile.equipment, player.class)?.maximum;
     player.equippedGearScore = player.gearScore;
+    Object.assign(player, rankedGearScores(player, profile));
     characterFiles[`${player.realm}/${player.name}`] = await writeDataset('characters', profile);
 }
 const reportIndex = [];
@@ -115,6 +155,7 @@ const snapshot = {
     characterIndexFile: await writeDataset('indexes', characterFiles),
     reportIndexFile: await writeDataset('indexes', reportIndex),
     dashboardFile: await writeDataset('indexes', summarizeReports(reports, zones)),
+    raidRecapFile: await writeDataset('indexes', raidRecap),
     talentCatalogFile: await writeDataset('catalog', catalog),
 };
 await writeFile(`${output}/snapshot.json`, JSON.stringify(snapshot));

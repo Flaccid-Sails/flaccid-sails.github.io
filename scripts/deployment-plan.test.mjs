@@ -127,6 +127,18 @@ test('stale data, build output, docs, and synthetic env files do not affect publ
     assert.equal((await planDeployment({ directory })).deploy, false);
 });
 
+test('external artwork and icon updates do not redeploy the main package', async t => {
+    const directory = await fixture(t);
+    const options = { directory, artworkBaseUrl: 'https://example.test/site-assets/v1/' };
+    const first = await planDeployment(options);
+    await markDeployed(directory, first.fingerprint);
+    await write(directory, 'site/public/assets/gear-guide/arrow.webp', 'Updated artwork');
+    await write(directory, 'site/public/icons/test.webp', 'Updated icon');
+    assert.equal((await planDeployment(options)).deploy, false);
+    await write(directory, 'site/public/logo.gif', 'Updated main site branding');
+    assert.equal((await planDeployment(options)).deploy, true);
+});
+
 test('failed deployment retries, content reversions, missing state, and manual force are safe', async t => {
     const directory = await fixture(t);
     const first = await planDeployment({ directory });

@@ -13,6 +13,9 @@ on:
 permissions:
   contents: read
 
+env:
+  ARTWORK_BASE_URL: https://flaccid-sails.github.io/site-assets/v1/
+
 concurrency:
   group: github-pages
   cancel-in-progress: false
@@ -38,7 +41,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Recheck Forever talents
-        run: npm run data:refresh
+        run: node scripts/refresh-talents.mjs
       - name: Verify the data pipeline
         run: npm test
       - name: Restore the previous guild snapshot
@@ -73,6 +76,10 @@ jobs:
           BLIZZARD_GUILD_ID: '80523'
           BLIZZARD_GUILD_SLUG: the-flaccid-sails
           BLIZZARD_GUILD_NAME: The Flaccid Sails
+          WARCRAFT_LOGS_CLIENT_ID: ${{ secrets.WARCRAFT_LOGS_CLIENT_ID }}
+          WARCRAFT_LOGS_CLIENT_SECRET: ${{ secrets.WARCRAFT_LOGS_CLIENT_SECRET }}
+          WARCRAFT_LOGS_GUILD_ID: ${{ vars.WARCRAFT_LOGS_GUILD_ID }}
+          WARCRAFT_LOGS_ZONE_IDS: ${{ vars.WARCRAFT_LOGS_ZONE_IDS }}
       - name: Save Blizzard item lookups and rate-limit cooldown
         if: >-
           !cancelled() && steps.blizzard-cache.outcome == 'success' &&
@@ -92,6 +99,21 @@ jobs:
         with:
           path: .cache/wowhead-forever
           key: forever-wowhead-items-v1-${{ hashFiles('.cache/wowhead-forever/*.json') }}
+      - name: Restore Forever tooltip data
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: .cache/forever-tooltip-data
+          key: forever-tooltip-data-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: forever-tooltip-data-v1-
+      - name: Refresh Forever tooltip data
+        id: tooltip-refresh
+        run: python3 scripts/import-tooltip-client-data.py --refresh-cache .cache/forever-tooltip-data
+      - name: Save verified Forever tooltip data
+        if: steps.tooltip-refresh.outputs.cache_updated == 'true'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: .cache/forever-tooltip-data
+          key: forever-tooltip-data-v1-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Configure Pages
         id: pages
         uses: actions/configure-pages@v6.0.0
@@ -106,14 +128,12 @@ jobs:
         run: node scripts/deployment-plan.mjs
         env:
           SITE_BASE_PATH: ${{ steps.pages.outputs.base_path }}/
-          ARTWORK_BASE_URL: https://flaccid-sails.github.io/site-assets/v1/
           FORCE_DEPLOY: ${{ inputs.force_deploy == true }}
       - name: Build the live site with static JSON
         if: steps.changes.outputs.deploy == 'true'
         run: npm run build
         env:
           SITE_BASE_PATH: ${{ steps.pages.outputs.base_path }}/
-          ARTWORK_BASE_URL: https://flaccid-sails.github.io/site-assets/v1/
       - name: Commit the successful talent check to main
         shell: bash
         run: bash scripts/save-talents.sh

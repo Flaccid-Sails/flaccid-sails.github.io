@@ -3,6 +3,9 @@ import { BlizzardError, BlizzardLimitError, itemIcon } from './blizzard-client.m
 import { createCatalogItemLookup } from './item-levels.mjs';
 import { recordEquipment, recordGearScore } from './gear-history.mjs';
 import { planCharacterRefresh } from './collection-policy.mjs';
+import { recordObservedGear } from './ranked-gear-score.mjs';
+import { activeBisSpec } from '../site/src/utils/bis.ts';
+import { cleanTransmogDisplay } from '../site/src/utils/item-text.ts';
 
 const number = (value, fallback = 0) => {
     const result = typeof value === 'number' ? value : value?.effective ?? value?.value;
@@ -113,10 +116,13 @@ export function mapEquipment(data, media = new Map()) {
     return data.equipped_items.map(item => {
         const enchantments = item.enchantments ?? [];
         const enchant = enchantments.find(value => value.display_string?.startsWith('Enchanted: '));
+        const bonusIds = (item.bonus_list ?? []).filter(Number.isSafeInteger);
+        const enchantIds = enchantments.map(value => value.enchantment_id).filter(Number.isSafeInteger);
         return {
             id: item.item.id, name: item.name, slot: item.slot.type,
             quality: item.quality?.type ?? 'COMMON', armor: item.armor?.value,
-            transmog: item.transmog?.display_string,
+            transmog: cleanTransmogDisplay(item.transmog?.display_string),
+            binding: item.binding?.display_string, durability: item.durability?.display_string,
             socketBonus: enchantments.find(value => value.enchantment_slot?.id === 5)?.display_string?.replace(/^Socket Bonus:\s*/, ''),
             itemClass: item.item_class?.name ?? '', itemSubclass: item.item_subclass?.name ?? '',
             inventoryType: item.inventory_type?.name ?? item.slot.name,
@@ -125,6 +131,8 @@ export function mapEquipment(data, media = new Map()) {
             bonusStats: [], requirements: Object.values(item.requirements ?? {}).map(value => value.display_string).filter(Boolean),
             spells: (item.spells ?? []).map(spell => spell.description).filter(Boolean),
             enchant: enchant?.display_string.slice('Enchanted: '.length),
+            bonusIds: bonusIds.length ? bonusIds.sort((a, b) => a - b) : undefined,
+            enchantIds: enchantIds.length ? enchantIds.sort((a, b) => a - b) : undefined,
             sockets: enchantments.filter(value => value.source_item && !value.display_string?.startsWith('Enchanted: '))
                 .map(value => ({ id: value.source_item.id, display: value.display_string, media: media.get(value.source_item.id) ?? '' })),
             itemLevel: number(item.level, -1), media: media.get(item.item.id) ?? '',
@@ -168,6 +176,11 @@ async function refreshCharacter(rosterPlayer, rosterCharacter, saved, optional, 
     const equipment = await optional(summary.equipment?.href ?? `${characterPath}/equipment`);
     const statistics = await optional(summary.statistics?.href ?? `${characterPath}/statistics`);
     const profile = { ...saved, talentBuilds, logHistory: saved?.logHistory ?? [], fetchedAt: now, detailsVersion };
+    const savedArchive = recordObservedGear(player, saved);
+    if (savedArchive) profile.gearArchive = savedArchive;
+    if (saved?.equipment && !Object.hasOwn(saved, 'gearTalentSpec')) {
+        profile.gearTalentSpec = activeBisSpec(player, saved.talentBuilds) ?? null;
+    }
     if (equipment) {
         const fingerprint = gearFingerprint(equipment.equipped_items);
         if (fingerprint !== saved?.gearFingerprint) profile.gearChangedAt = now;
@@ -188,26 +201,24 @@ async function refreshCharacter(rosterPlayer, rosterCharacter, saved, optional, 
             if (fallback) Object.assign(item, fallback);
         }
         profile.statistics = mapStatistics(statistics);
+        profile.gearTalentSpec = activeBisSpec(player, talentBuilds) ?? null;
         player.equipmentAvailable = true;
         const history = saved?.gearScoreHistory ?? recordGearScore(undefined, saved?.equipment, player.class);
         profile.gearScoreHistory = recordGearScore(history, profile.equipment, player.class);
     }
     const reported = player.itemLevel >= 0 || player.equippedItemLevel >= 0;
-    if (!reported || saved?.bestGear) {
-        // Seed older profiles from their last outfit before merging today's gear.
-        let history = saved?.bestGear ?? recordEquipment(undefined, saved?.equipment);
-        if (profile.equipment !== saved?.equipment) history = recordEquipment(history, profile.equipment);
-        if (!reported && history?.maximum !== undefined) {
-            // Changing to a gear estimate must preserve the level already seen on the roster.
-            const lastShown = [rosterPlayer.itemLevel, rosterPlayer.equippedItemLevel, rosterPlayer.estimatedEquippedItemLevel]
-                .find(level => Number.isFinite(level) && level >= 0);
-            if (lastShown > history.maximum) history = { ...history, maximum: lastShown };
-        }
-        if (history) profile.bestGear = history;
-        if (!reported && history?.maximum === undefined) {
-            player.itemLevel = rosterPlayer.itemLevel;
-            player.equippedItemLevel = rosterPlayer.equippedItemLevel;
-        }
+    // Keep tracking gear pieces even while Blizzard reports an aggregate item level.
+    let history = saved?.bestGear ?? recordEquipment(undefined, saved?.equipment);
+    if (profile.equipment !== saved?.equipment) history = recordEquipment(history, profile.equipment);
+    if (!reported && history?.maximum !== undefined) {
+        const lastShown = [rosterPlayer.itemLevel, rosterPlayer.equippedItemLevel, rosterPlayer.estimatedEquippedItemLevel]
+            .find(level => Number.isFinite(level) && level >= 0);
+        if (lastShown > history.maximum) history = { ...history, maximum: lastShown };
+    }
+    if (history) profile.bestGear = history;
+    if (!reported && history?.maximum === undefined) {
+        player.itemLevel = rosterPlayer.itemLevel;
+        player.equippedItemLevel = rosterPlayer.equippedItemLevel;
     }
     return { key, player, profile };
 }

@@ -12,6 +12,7 @@
         "strict": true,
         "skipLibCheck": true,
         "noEmit": true,
+        "allowImportingTsExtensions": true,
         "noUnusedLocals": true,
         "types": [
             "vite/client",
