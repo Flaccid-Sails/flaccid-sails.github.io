@@ -1,10 +1,10 @@
 import { summarizeRaidRecap } from './raid-recap.mjs';
 
 const host = 'https://forever.warcraftlogs.com';
-const launchRaids = new Set(['barrow deeps', 'hyjal summit', "onyxia's lair"]);
+const normalRaidDifficulty = 3;
 const reportList = `query RaidReports($guild: Int!) {
     reportData { reports(guildID: $guild, limit: 25) {
-        data { code visibility zone { id name } }
+        data { code visibility zone { id } }
     }}
 }`;
 const reportFights = `query RaidFights($code: String!) {
@@ -36,7 +36,10 @@ export async function collectRaidRecap(environment, fetch = globalThis.fetch) {
     const secret = environment.WARCRAFT_LOGS_CLIENT_SECRET;
     if (!guild || !id || !secret) return undefined;
     if (!Number.isInteger(guild) || guild < 1) throw new Error('Invalid Warcraft Logs guild ID.');
-    const zoneIds = new Set((environment.WARCRAFT_LOGS_ZONE_IDS || '').split(',').map(Number).filter(value => value > 0));
+    const configuredZones = environment.WARCRAFT_LOGS_ZONE_IDS?.trim();
+    const zoneIds = new Set(configuredZones ? configuredZones.split(',').map(Number) : []);
+    if ([...zoneIds].some(id => !Number.isSafeInteger(id) || id < 1))
+        throw new Error('Invalid Warcraft Logs zone IDs.');
     const { access_token: token } = await requestJson(fetch, 'https://www.warcraftlogs.com/oauth/token', {
         method: 'POST',
         headers: { Authorization: 'Basic ' + Buffer.from(`${id}:${secret}`).toString('base64') },
@@ -55,18 +58,16 @@ export async function collectRaidRecap(environment, fetch = globalThis.fetch) {
     }
 
     const { reports } = await graphql(reportList, { guild });
-    const raidReports = reports.data.filter(({ visibility, zone }) => {
-        if (visibility !== 'public' || !zone) return false;
-        return zoneIds.size ? zoneIds.has(zone.id) : launchRaids.has(zone.name.toLowerCase().replaceAll('’', "'"));
-    });
+    const publicReports = reports.data.filter(({ visibility, zone }) =>
+        visibility === 'public' && (!zoneIds.size || zoneIds.has(zone?.id)));
     const collected = [];
-    for (const code of new Set(raidReports.map(report => report.code))) {
+    for (const code of new Set(publicReports.map(report => report.code))) {
         const { report } = await graphql(reportFights, { code });
         if (!report) throw new Error('Warcraft Logs report became unavailable.');
-        const actors = new Map(report.masterData.actors.map(actor => [actor.id, actor]));
-        const fights = report.fights.filter(fight => fight.encounterID > 0 && !fight.inProgress &&
+        const fights = report.fights.filter(fight => fight.encounterID > 0 && fight.difficulty === normalRaidDifficulty && !fight.inProgress &&
             typeof fight.kill === 'boolean' && fight.endTime > fight.startTime).sort((a, b) => a.startTime - b.startTime);
         if (!fights.length) continue;
+        const actors = new Map(report.masterData.actors.map(actor => [actor.id, actor]));
         const pulls = fights.map(fight => ({
             id: fight.id, encounterId: fight.encounterID, name: fight.name,
             kill: fight.kill, bossPercentage: fight.bossPercentage, difficulty: fight.difficulty,
@@ -91,7 +92,7 @@ export async function collectRaidRecap(environment, fetch = globalThis.fetch) {
                 if (pullIndex < 0) continue;
                 const pull = pulls[pullIndex];
                 const key = JSON.stringify([pull.id, event.type, event.timestamp, event.sourceID, event.targetID,
-                    event.abilityGameID, event.extraAbilityGameID]);
+                event.abilityGameID, event.extraAbilityGameID]);
                 if (seenEvents.has(key)) continue;
                 seenEvents.add(key);
                 if (event.type === 'death') {

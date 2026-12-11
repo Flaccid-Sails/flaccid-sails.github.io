@@ -390,29 +390,30 @@ test('gear history keeps names and icons for retained items without recording a 
     assert.equal(gearArchive.display[newer.id].name, newer.name);
 });
 
-test('raid ingestion filters non-raid and private reports and counts paged combat events for participating players', async () => {
+test('raid ingestion discovers Normal raids and skips other difficulties while counting public combat events', async () => {
     const report = result => Response.json({ data: { reportData: result } });
     const deaths = (data, nextPageTimestamp = null) => report({ report: { events: { data, nextPageTimestamp } } });
     const event = (targetID, timestamp) => ({ type: 'death', targetID, timestamp });
-    const zone = { id: 8, name: "Onyxia’s Lair" };
     const fight = (id, startTime, kill, bossPercentage) => ({
-        id, startTime, endTime: startTime + 50, kill, bossPercentage,
-        encounterID: 45, name: 'Onyxia', friendlyPlayers: [1, 2],
+        id, startTime, endTime: startTime + 50, kill, bossPercentage, difficulty: 3,
+        encounterID: 45, name: 'New raid boss', friendlyPlayers: [1, 2],
     });
     const responses = [
         Response.json({ access_token: 'fixture-token' }),
         report({ reports: { data: [
-            { code: 'a', visibility: 'public', zone }, { code: 'a', visibility: 'public', zone },
-            { code: 'b', visibility: 'private', zone },
-            { code: 'c', visibility: 'public', zone: { id: 9, name: 'Scholomance' } },
+            { code: 'a', visibility: 'public', zone: null }, { code: 'a', visibility: 'public', zone: null },
+            { code: 'b', visibility: 'private', zone: { id: 3100 } },
+            { code: 'c', visibility: 'public', zone: { id: 3000 } },
         ] } }),
         report({ report: {
-            title: 'Onyxia raid',
+            title: 'New raid',
             masterData: { actors: [{ id: 1, name: 'First' }, { id: 2, name: 'Second' }] },
             fights: [
                 fight(1, 100, false, 1.2), fight(2, 200, false, 0.3), fight(3, 300, true, 0),
                 { ...fight(4, 400, false, 0.1), encounterID: 0 },
                 { ...fight(5, 500, false, 0.1), inProgress: true },
+                { ...fight(6, 600, true, 0), difficulty: 10 },
+                { ...fight(7, 700, true, 0), difficulty: 4 },
             ],
         } }),
         deaths([event(9, 100), event(1, 101), event(1, 101), event(2, 109),
@@ -423,6 +424,7 @@ test('raid ingestion filters non-raid and private reports and counts paged comba
             { type: 'dispel', timestamp: 213, sourceID: 2, targetID: 1 },
             { type: 'resurrect', timestamp: 209, sourceID: 2, targetID: 1 },
             { type: 'resurrect', timestamp: 214, sourceID: 1, targetID: 1 }]),
+        report({ report: { fights: [{ ...fight(1, 100, true, 0), difficulty: 10 }] } }),
     ];
     const result = await collectRaidRecap({
         WARCRAFT_LOGS_GUILD_ID: '99', WARCRAFT_LOGS_CLIENT_ID: 'fixture-id', WARCRAFT_LOGS_CLIENT_SECRET: 'fixture-secret',
@@ -431,7 +433,10 @@ test('raid ingestion filters non-raid and private reports and counts paged comba
         else {
             assert.equal(init.headers.Authorization, 'Bearer fixture-token');
             const { variables } = JSON.parse(init.body);
-            if (variables.filter) assert.match(variables.filter, /resurrect/);
+            if (variables.filter) {
+                assert.match(variables.filter, /resurrect/);
+                assert.deepEqual(variables.fights, [1, 2, 3]);
+            }
         }
         return responses.shift();
     });
@@ -440,8 +445,8 @@ test('raid ingestion filters non-raid and private reports and counts paged comba
     assert.deepEqual(highlights, {
         guild: 99, reportCount: 1, pulls: 3, kills: 1,
         mostDeaths: [{ name: 'First', count: 3 }], firstDeaths: [{ name: 'First', count: 2 }],
-        nemesis: [{ name: 'Onyxia', count: 2 }],
-        closestWipe: { name: 'Onyxia', health: 0.3, reportCode: 'a', fightId: 2 },
+        nemesis: [{ name: 'New raid boss', count: 2 }],
+        closestWipe: { name: 'New raid boss', health: 0.3, reportCode: 'a', fightId: 2 },
     });
     assert.equal(details.totalDeaths, 4);
     assert.equal(details.longestWipe.duration, 50);
@@ -455,4 +460,23 @@ test('raid ingestion filters non-raid and private reports and counts paged comba
     assert.deepEqual(details.dispels, [{ name: 'Second', count: 1 }]);
     assert.deepEqual(details.resurrections, [{ name: 'Second', count: 1 }]);
     assert.deepEqual(details.receivedResurrections, [{ name: 'First', count: 1 }]);
+});
+
+test('configured raid zone IDs restrict which public reports are fetched', async () => {
+    const result = await collectRaidRecap({
+        WARCRAFT_LOGS_GUILD_ID: '99', WARCRAFT_LOGS_CLIENT_ID: 'fixture-id', WARCRAFT_LOGS_CLIENT_SECRET: 'fixture-secret',
+        WARCRAFT_LOGS_ZONE_IDS: '3002, 3003',
+    }, async (url, init) => {
+        if (url.endsWith('oauth/token')) return Response.json({ access_token: 'fixture-token' });
+        const { query, variables } = JSON.parse(init.body);
+        if (query.includes('query RaidReports')) return Response.json({ data: { reportData: { reports: { data: [
+            { code: 'included', visibility: 'public', zone: { id: 3003 } },
+            { code: 'excluded', visibility: 'public', zone: { id: 3001 } },
+            { code: 'unknown', visibility: 'public', zone: null },
+        ] } } } });
+        assert.match(query, /query RaidFights/);
+        assert.equal(variables.code, 'included');
+        return Response.json({ data: { reportData: { report: { fights: [] } } } });
+    });
+    assert.equal(result.pulls, 0);
 });
