@@ -45,7 +45,8 @@ export function Leaderboard({
 }: Props): ReactNode {
     const logsAvailable = snapshot.sources?.warcraftLogs.status !== 'unavailable';
     const [searchQuery, setSearchQuery] = useState<string>();
-    const [sortedCriteria, setSortedCriteria] = useState<keyof typeof sortComparers>('GEARSCORE');
+    const [preferredSort, setPreferredSort] = useState<keyof typeof sortComparers>('LOG');
+    const sortedCriteria = preferredSort === 'LOG' && !logsAvailable ? 'GEARSCORE' : preferredSort;
     const [selectedTab, setSelectedTab] = useState<TabType>('PLAYERS');
     const [sortDirection, setSortDirection] = useState<'ASC' | 'DESC'>('DESC');
     const [reportData, setReportData] = useState<{ file: string; reports: ReportIndexEntry[] }>();
@@ -67,10 +68,6 @@ export function Leaderboard({
         }
         return () => { active = false; };
     }, [selectedTab, snapshot, logsAvailable]);
-
-    useEffect(() => {
-        if (!logsAvailable && sortedCriteria === 'LOG') setSortedCriteria('GEARSCORE');
-    }, [logsAvailable, sortedCriteria]);
 
     const globalReports = reportData?.file === snapshot.reportIndexFile ? reportData.reports : undefined;
     const dashboardBosses = dashboardData?.file === snapshot.dashboardFile ? dashboardData.bosses : undefined;
@@ -132,13 +129,8 @@ export function Leaderboard({
         if (!globalPlayers) {
             return;
         }
-        else if (sortedCriteria === criteria) {
-            setSortDirection(sortDirection === 'ASC' ? 'DESC' : 'ASC');
-            return;
-        }
-
-        setSortedCriteria(criteria);
-        setSortDirection('DESC');
+        setPreferredSort(criteria);
+        setSortDirection(sortedCriteria === criteria && sortDirection === 'DESC' ? 'ASC' : 'DESC');
     };
 
     const search = (event: FormEvent<HTMLInputElement>): void => {
