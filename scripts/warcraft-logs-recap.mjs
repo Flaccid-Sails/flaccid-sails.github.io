@@ -1,15 +1,16 @@
+import { guildMemberLookup } from './guild-raid-logs.mjs';
 import { summarizeRaidRecap } from './raid-recap.mjs';
 
 const host = 'https://forever.warcraftlogs.com';
 const normalRaidDifficulty = 3;
 const reportList = `query RaidReports($guild: Int!) {
-    reportData { reports(guildID: $guild, limit: 25) {
+    reportData { reports(guildID: $guild, limit: 5) {
         data { code visibility startTime endTime zone { id name } }
     }}
 }`;
 const reportFights = `query RaidFights($code: String!) {
     reportData { report(code: $code) {
-        title
+        title region { compactName }
         masterData { actors(type: "Player") { id name server } }
         fights { id encounterID name difficulty startTime endTime inProgress kill bossPercentage friendlyPlayers }
     }}
@@ -55,7 +56,7 @@ async function requestJson(fetch, url, init) {
     return response.json();
 }
 
-export async function collectRaidRecap(environment, fetch = globalThis.fetch) {
+export async function collectRaidRecap(environment, fetch = globalThis.fetch, players = []) {
     const guild = Number(environment.WARCRAFT_LOGS_GUILD_ID);
     const id = environment.WARCRAFT_LOGS_CLIENT_ID;
     const secret = environment.WARCRAFT_LOGS_CLIENT_SECRET;
@@ -85,6 +86,7 @@ export async function collectRaidRecap(environment, fetch = globalThis.fetch) {
     const { reports } = await graphql(reportList, { guild });
     const publicReports = new Map(reports.data.filter(({ visibility, zone }) =>
         visibility === 'public' && (!zoneIds.size || zoneIds.has(zone?.id))).map(report => [report.code, report]));
+    const findMember = guildMemberLookup(players, environment.BLIZZARD_REGION ?? 'eu');
     const collected = [];
     for (const [code, { startTime, endTime, zone }] of publicReports) {
         const { report } = await graphql(reportFights, { code });
@@ -92,7 +94,10 @@ export async function collectRaidRecap(environment, fetch = globalThis.fetch) {
         const fights = report.fights.filter(fight => fight.encounterID > 0 && fight.difficulty === normalRaidDifficulty && !fight.inProgress &&
             typeof fight.kill === 'boolean' && fight.endTime > fight.startTime).sort((a, b) => a.startTime - b.startTime);
         if (!fights.length) continue;
-        const actors = new Map(report.masterData.actors.map(actor => [actor.id, actor]));
+        const actors = new Map(report.masterData.actors.map(actor => {
+            const member = findMember(actor.name, actor.server, report.region?.compactName);
+            return [actor.id, { ...actor, name: member?.name ?? actor.name, guildMember: Boolean(member) }];
+        }));
         const pulls = fights.map(fight => ({
             id: fight.id, encounterId: fight.encounterID, name: fight.name,
             kill: fight.kill, bossPercentage: fight.bossPercentage, difficulty: fight.difficulty,
@@ -140,5 +145,5 @@ export async function collectRaidRecap(environment, fetch = globalThis.fetch) {
     const raidReports = collected.map(({ pulls, ...report }) => ({
         ...report, pulls: pulls.length, kills: pulls.filter(pull => pull.kill).length,
     })).sort((a, b) => b.startTime - a.startTime || a.code.localeCompare(b.code));
-    return { ...summarizeRaidRecap(collected), guild, reports: raidReports };
+    return { ...summarizeRaidRecap(collected, actor => actor.guildMember), guild, reports: raidReports };
 }

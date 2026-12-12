@@ -99,10 +99,11 @@
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
-    padding-inline: 2rem;
+    --header-inset: 2rem;
+    padding-inline-end: var(--header-inset);
 
     @media (width < 48rem) {
-        padding-inline: 0.75rem;
+        --header-inset: 0.75rem;
     }
 }
 
@@ -117,6 +118,9 @@
 
 .header-brand {
     display: flex;
+    flex: 1;
+    align-self: stretch;
+    padding-inline-start: var(--header-inset);
     align-items: center;
     gap: 1rem;
     min-width: 0;
@@ -144,11 +148,13 @@
     width: calc(var(--header-logo-size) * 1.75);
 }
 
-.header-home-link {
-    min-width: 0;
+.header-brand:focus-visible {
+    outline: 2px solid var(--title-color);
+    outline-offset: -2px;
 }
 
 .header-title {
+    min-width: 0;
     display: flex;
     flex-wrap: wrap;
     align-content: unsafe end;

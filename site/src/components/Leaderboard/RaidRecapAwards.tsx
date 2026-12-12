@@ -73,7 +73,7 @@ export function RaidRecapAwards({ details, demo }: { details: RaidRecapDetails; 
             timed('Longest Kill', 'inv_misc_pocketwatch_01', details.longestKill),
             timed('Longest Wipe', 'ability_warrior_shieldwall', details.longestWipe),
             leader('First-Pull Wins', 'ability_warrior_charge', details.openingKills, 'first-pull kill'),
-            leader('Clean Kills', 'inv_shield_04', details.cleanKills, 'kill without a death', 'kills without a death'),
+            leader('Clean Kills', 'inv_shield_04', details.cleanKills, 'kill without a guild member death', 'kills without a guild member death'),
             biggest && { label: 'Busiest Report', icon: 'inv_misc_book_09', name: biggest.name,
                 detail: `${biggest.count} boss ${biggest.count === 1 ? 'pull' : 'pulls'}`, link: reportUrl(biggest.reportCode) },
             details.combatTime > 0 ? { label: 'Time in Combat', icon: 'inv_misc_pocketwatch_01',
@@ -84,7 +84,7 @@ export function RaidRecapAwards({ details, demo }: { details: RaidRecapDetails; 
             leader('Deathless Kills', 'ability_warrior_shieldwall', details.deathlessKills, 'kill without dying', 'kills without dying'),
             deathRecord && { label: 'Most Deaths in One Pull', icon: 'inv_misc_bone_skull_01', name: deathRecord.player,
                 detail: `${deathRecord.count} deaths on ${deathRecord.name}`, link: pullUrl(deathRecord) },
-            countBadge('Total Deaths', 'inv_misc_bone_skull_01', details.totalDeaths, 'Player deaths on boss pulls'),
+            countBadge('Total Deaths', 'inv_misc_bone_skull_01', details.totalDeaths, 'Guild member deaths on boss pulls'),
         ] },
         { name: 'Attendance', awards: [
             leader('Most Boss Pulls', 'inv_sword_04', details.pullsPerPlayer, 'pull attended', 'pulls attended'),

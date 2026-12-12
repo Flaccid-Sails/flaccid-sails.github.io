@@ -396,7 +396,7 @@ test('raid ingestion discovers Normal raids and skips other difficulties while c
     const event = (targetID, timestamp) => ({ type: 'death', targetID, timestamp });
     const fight = (id, startTime, kill, bossPercentage) => ({
         id, startTime, endTime: startTime + 50, kill, bossPercentage, difficulty: 3,
-        encounterID: 45, name: 'New raid boss', friendlyPlayers: [1, 2],
+        encounterID: 45, name: 'New raid boss', friendlyPlayers: [1, 2, 9],
     });
     const responses = [
         Response.json({ access_token: 'fixture-token' }),
@@ -407,8 +407,9 @@ test('raid ingestion discovers Normal raids and skips other difficulties while c
             { code: 'c', visibility: 'public', zone: { id: 3000 } },
         ] } }),
         report({ report: {
-            title: 'New raid',
-            masterData: { actors: [{ id: 1, name: 'First' }, { id: 2, name: 'Second' }] },
+            title: 'New raid', region: { compactName: 'EU' },
+            masterData: { actors: [{ id: 1, name: 'First', server: 'Normal' }, { id: 2, name: 'Second', server: 'Normal' },
+                { id: 9, name: 'Guest', server: 'Normal' }] },
             fights: [
                 fight(1, 100, false, 1.2), fight(2, 200, false, 0.3), fight(3, 300, true, 0),
                 { ...fight(4, 400, false, 0.1), encounterID: 0 },
@@ -424,7 +425,9 @@ test('raid ingestion discovers Normal raids and skips other difficulties while c
             { type: 'dispell', timestamp: 212, sourceID: 2, targetID: 1 },
             { type: 'dispel', timestamp: 213, sourceID: 2, targetID: 1 },
             { type: 'resurrect', timestamp: 209, sourceID: 2, targetID: 1 },
-            { type: 'resurrect', timestamp: 214, sourceID: 1, targetID: 1 }]),
+            { type: 'resurrect', timestamp: 214, sourceID: 1, targetID: 1 },
+            { type: 'resurrect', timestamp: 215, sourceID: 2, targetID: 9 },
+            { type: 'resurrect', timestamp: 216, sourceID: 9, targetID: 1 }]),
         report({ report: {
             damage: { data: [{ fightID: 3, roles: { tanks: { characters: [
                 { name: 'First', server: { name: 'Normal', region: 'EU' }, rankPercent: 0 },
@@ -441,14 +444,15 @@ test('raid ingestion discovers Normal raids and skips other difficulties while c
         if (url.endsWith('oauth/token')) assert.match(init.headers.Authorization, /^Basic /);
         else {
             assert.equal(init.headers.Authorization, 'Bearer fixture-token');
-            const { variables } = JSON.parse(init.body);
+            const { query, variables } = JSON.parse(init.body);
+            if (query.includes('query RaidReports')) assert.match(query, /reports\(guildID: \$guild, limit: 5\)/);
             if (variables.filter) {
                 assert.match(variables.filter, /resurrect/);
                 assert.deepEqual(variables.fights, [1, 2, 3]);
             }
         }
         return responses.shift();
-    });
+    }, [{ name: 'First', realm: 'PvE' }, { name: 'Second', realm: 'PvE' }]);
     assert.equal(responses.length, 0);
     const { details, reports, ...highlights } = result;
     assert.deepEqual(reports, [
@@ -473,8 +477,8 @@ test('raid ingestion discovers Normal raids and skips other difficulties while c
     assert.deepEqual(details.pullsPerPlayer.map(player => player.count), [3, 3]);
     assert.deepEqual(details.interrupts, [{ name: 'Second', count: 1 }]);
     assert.deepEqual(details.dispels, [{ name: 'Second', count: 1 }]);
-    assert.deepEqual(details.resurrections, [{ name: 'Second', count: 1 }]);
-    assert.deepEqual(details.receivedResurrections, [{ name: 'First', count: 1 }]);
+    assert.deepEqual(details.resurrections, [{ name: 'Second', count: 2 }]);
+    assert.deepEqual(details.receivedResurrections, [{ name: 'First', count: 2 }]);
 });
 
 test('configured raid zone IDs restrict which public reports are fetched', async () => {

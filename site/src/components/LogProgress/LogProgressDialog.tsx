@@ -1,3 +1,4 @@
+import { BossIcon } from '../Leaderboard/BossIcon';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { PlayerDTO } from '@src/models/PlayerDTO';
 import type { PlayerLogEntry, LogRole } from '@src/models/PlayerLogEntry';
@@ -5,7 +6,6 @@ import type { ZoneDTO } from '@src/models/ZoneDTO';
 import { readData } from '@src/utils/data';
 import { colorParse, transformParse } from '@src/utils/helpers';
 import { logRoles, searchLogHistory, selectLogSeries, summarizeLogSeries } from '@src/utils/log-progress';
-import { Images } from '@src/utils/images';
 import { CloseButton } from '../Button/CloseButton';
 import { Button } from '../Button/Button';
 import { classPortrait, WindowFrame } from '../Frame/WindowFrame';
@@ -190,7 +190,7 @@ function ProgressHistory({ history, zones, player, query, onBossChanged }: {
                     {bosses.filter(boss => boss.zoneId === zoneId).map(choice => <button type='button'
                         key={choice.key} className='legacy-category-button log-progress-boss-choice' aria-pressed={choice.key === boss?.key}
                         onClick={() => setSelectedBoss(choice.key)} title={choice.name}>
-                        <img src={choice.bossId < 0 ? Images.wowIcon : `https://assets.rpglogs.com/img/warcraft/bosses/${choice.bossId}-icon.jpg`} alt='' />
+                        <BossIcon bossId={choice.bossId} />
                         <span>{choice.name.replace(/ \(demo\)$/, '')}</span>
                     </button>)}
                 </div>

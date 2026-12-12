@@ -9,7 +9,7 @@ const increment = (totals, key, name, amount = 1) => {
 };
 const playerKey = actor => `${actor.server ?? ''}/${actor.name}`;
 
-export function summarizeRaidRecap(reports) {
+export function summarizeRaidRecap(reports, includePlayer = () => true) {
     const deaths = new Map(), firstDeaths = new Map(), lastDeaths = new Map(), wipes = new Map();
     const cleanKills = new Map(), openingKills = new Map(), pullsPerPlayer = new Map(), killsPerPlayer = new Map();
     const reportsPerPlayer = new Map(), deathlessKills = new Map(), bossesPerPlayer = new Map(), timePerPlayer = new Map();
@@ -40,10 +40,12 @@ export function summarizeRaidRecap(reports) {
                 if (pull.kill && (!longestKill || record.duration > longestKill.duration)) longestKill = record;
                 if (!pull.kill && (!longestWipe || record.duration > longestWipe.duration)) longestWipe = record;
             }
+            const eligibleDeaths = pull.deaths.filter(includePlayer);
+            const eligiblePlayers = pull.players?.filter(includePlayer);
             if (pull.kill) {
                 kills++;
                 if (newEncounter) increment(openingKills, pull.encounterId, pull.name);
-                if (pull.deaths.length === 0 && pull.players?.length) increment(cleanKills, pull.encounterId, pull.name);
+                if (eligibleDeaths.length === 0 && eligiblePlayers?.length) increment(cleanKills, pull.encounterId, pull.name);
             } else {
                 increment(wipes, pull.encounterId, pull.name);
                 const health = pull.bossPercentage;
@@ -52,10 +54,10 @@ export function summarizeRaidRecap(reports) {
                 }
             }
 
-            const first = Math.min(...pull.deaths.map(death => death.timestamp));
-            const last = Math.max(...pull.deaths.map(death => death.timestamp));
+            const first = Math.min(...eligibleDeaths.map(death => death.timestamp));
+            const last = Math.max(...eligibleDeaths.map(death => death.timestamp));
             const counted = new Set(), fallen = new Set(), deathsThisPull = new Map();
-            for (const death of pull.deaths) {
+            for (const death of eligibleDeaths) {
                 const player = playerKey(death);
                 const event = `${player}/${death.timestamp}`;
                 if (counted.has(event)) continue;
@@ -72,7 +74,7 @@ export function summarizeRaidRecap(reports) {
                 mostDeathsInPull = { ...link, player: worst.name, count: worst.count };
             }
 
-            const pullPlayers = new Map(pull.players?.map(actor => [playerKey(actor), actor]));
+            const pullPlayers = new Map(eligiblePlayers?.map(actor => [playerKey(actor), actor]));
             for (const [player, actor] of pullPlayers) {
                 participants.set(player, actor);
                 increment(pullsPerPlayer, player, actor.name);
@@ -84,11 +86,11 @@ export function summarizeRaidRecap(reports) {
                 bossesPerPlayer.get(player).bosses.add(pull.encounterId);
             }
             for (const { type, source, target } of pull.utility ?? []) {
-                if (type === 'interrupt') increment(utility.interrupts, playerKey(source), source.name);
-                if (type === 'dispel') increment(utility.dispels, playerKey(source), source.name);
+                if (type === 'interrupt' && includePlayer(source)) increment(utility.interrupts, playerKey(source), source.name);
+                if (type === 'dispel' && includePlayer(source)) increment(utility.dispels, playerKey(source), source.name);
                 if (type === 'resurrect' && target && playerKey(source) !== playerKey(target)) {
-                    increment(utility.resurrections, playerKey(source), source.name);
-                    increment(utility.receivedResurrections, playerKey(target), target.name);
+                    if (includePlayer(source)) increment(utility.resurrections, playerKey(source), source.name);
+                    if (includePlayer(target)) increment(utility.receivedResurrections, playerKey(target), target.name);
                 }
             }
         }

@@ -1,5 +1,5 @@
+import { BossIcon } from './BossIcon';
 import { getGearScore } from '@src/utils/helpers';
-import { Images } from '@src/utils/images';
 import { PlayerDTO } from '@src/models/PlayerDTO';
 import { DashboardBossDTO } from '@src/models/DashboardBossDTO';
 import { useMemo } from 'react';
@@ -126,9 +126,7 @@ export function Dashboard({
                 {bossesWithHighestDifficultyLogs.map(boss => (
                     <section key={boss.id} className='dashboard-boss-panel' aria-labelledby={`dashboard-boss-${boss.id}`}>
                         <header className='dashboard-boss-title'>
-                            <img className='dashboard-boss-icon'
-                                src={boss.id < 0 ? Images.wowIcon : `https://assets.rpglogs.com/img/warcraft/bosses/${boss.id}-icon.jpg`}
-                                alt='' />
+                            <BossIcon className='dashboard-boss-icon' bossId={boss.id} />
                             <h2 id={`dashboard-boss-${boss.id}`} className='dashboard-boss-name'>{boss.name}</h2>
                         </header>
                         <div className='dashboard-boss-logs'>

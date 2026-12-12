@@ -38,12 +38,14 @@ export function RaidRecapPanel({ snapshot }: { snapshot: Snapshot }) {
             {recap?.guild && <a className='raid-recap-source' href={`https://forever.warcraftlogs.com/guild/id/${recap.guild}`}
                 target='_blank' rel='noreferrer'>Warcraft Logs</a>}
         </header>
-        {recap?.pulls ? <><ul className='raid-recap-awards' aria-label='Raid highlights'>
+        {recap?.pulls && !demo && !recap.rosterHash ? <p className='raid-recap-empty' role='status'>
+            Guild member awards are awaiting a successful Warcraft Logs refresh.
+        </p> : recap?.pulls ? <><ul className='raid-recap-awards' aria-label='Raid highlights'>
             <Award icon='inv_misc_bone_skull_01' label='Most Deaths' {...awardLeaders(recap.mostDeaths)}>
-                {mostDeaths ? `${mostDeaths} ${mostDeaths === 1 ? 'death' : 'deaths'}` : 'No player deaths'}
+                {mostDeaths ? `${mostDeaths} ${mostDeaths === 1 ? 'death' : 'deaths'}` : 'No guild member deaths'}
             </Award>
             <Award icon='spell_holy_resurrection' label='First to Fall' {...awardLeaders(recap.firstDeaths)}>
-                {firstDeaths ? `${firstDeaths} first ${firstDeaths === 1 ? 'death' : 'deaths'}` : 'No player deaths'}
+                {firstDeaths ? `${firstDeaths} first ${firstDeaths === 1 ? 'death' : 'deaths'}` : 'No guild member deaths'}
             </Award>
             <Award icon='ability_warrior_criticalblock' label='Raid Nemesis' {...awardLeaders(recap.nemesis)}>
                 {nemesisWipes ? `${nemesisWipes} ${nemesisWipes === 1 ? 'wipe' : 'wipes'}` : 'No wipes'}

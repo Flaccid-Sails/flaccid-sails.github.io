@@ -264,3 +264,24 @@ test('a fresh empty guild roster is a valid deployment', async t => {
     assert.equal(snapshot.sources.blizzard.roster, 'available');
     assert.deepEqual(snapshot.players, []);
 });
+
+test('a failed Warcraft Logs refresh retains reports without publishing awards from an old or different roster', async t => {
+    const directory = await fixture(t);
+    const output = join(directory, 'site/public/data');
+    const config = { args, environment, directory, clientFactory };
+    const previous = await refreshForever(config);
+    const raidRecapFile = 'indexes/' + 'a'.repeat(64) + '.json';
+    const reports = [{ code: 'raid', title: 'Mixed raid' }];
+    for (const rosterHash of [undefined, 'different-roster']) {
+        await writeFile(join(output, raidRecapFile), JSON.stringify({ guild: 99, rosterHash, reports,
+            reportCount: 1, pulls: 2, kills: 1, nemesis: [], mostDeaths: [{ name: 'Guest', count: 10 }] }));
+        await writeFile(join(output, 'snapshot.json'), JSON.stringify({ ...previous, raidRecapFile }));
+        const snapshot = await refreshForever({ ...config, environment: { ...environment, WARCRAFT_LOGS_GUILD_ID: '99',
+            WARCRAFT_LOGS_CLIENT_ID: 'fixture', WARCRAFT_LOGS_CLIENT_SECRET: 'fixture', WARCRAFT_LOGS_ZONE_IDS: 'invalid' } });
+        const cached = JSON.parse(await readFile(join(output, snapshot.raidRecapFile), 'utf8'));
+        assert.deepEqual(cached.reports, reports);
+        assert.equal(cached.pulls, 2);
+        assert.equal(cached.rosterHash, undefined);
+        assert.deepEqual(cached.mostDeaths, []);
+    }
+});

@@ -3,17 +3,26 @@ import { summarizeReports } from './report-summary.mjs';
 
 const roleFields = { dps: 'dps', tanks: 'tank', healers: 'healer' };
 
-export function guildRaidLogs(raidReports, players, guild) {
+export function guildMemberLookup(players, region) {
+    const guildRegion = region?.toLowerCase();
     const roster = new Map(players.map(player => [player.name.normalize('NFC').toLowerCase(), player]));
+    return (name, server, playerRegion) => {
+        if (!server || !playerRegion || playerRegion.toLowerCase() !== guildRegion) return;
+        const player = roster.get(name?.normalize('NFC').toLowerCase());
+        const realm = server.toLowerCase() === 'normal' ? 'pve' : server.toLowerCase();
+        if (player?.realm.toLowerCase() === realm) return player;
+    };
+}
+
+export function guildRaidLogs(raidReports, players, guild) {
+    const findMember = guildMemberLookup(players, guild?.region);
     const zoneMap = new Map();
     const reports = [];
     function guildMembers(rankings) {
         const members = [];
         for (const ranking of rankings) {
-            const player = roster.get(ranking.name.normalize('NFC').toLowerCase());
-            const realm = ranking.realm.toLowerCase() === 'normal' ? 'pve' : ranking.realm.toLowerCase();
-            if (player && player.realm.toLowerCase() === realm && ranking.region.toLowerCase() === guild.region.toLowerCase())
-                members.push({ name: player.name, realm: player.realm, log: ranking.log });
+            const player = findMember(ranking.name, ranking.realm, ranking.region);
+            if (player) members.push({ name: player.name, realm: player.realm, log: ranking.log });
         }
         return members;
     }

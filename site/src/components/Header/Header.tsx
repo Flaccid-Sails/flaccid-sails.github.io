@@ -321,19 +321,18 @@ export function Header({ parameters, theme, requestFailed }: Props): React.React
                 <div className='header-right-decoration' style={rightStyle} />
             </div>
             <div className='header-content'>
-                <div className='header-brand'>
-                    <a className='header-logo' href='https://forever.warcraftlogs.com/guild/id/834136'
-                        target='_blank' rel='noreferrer' title='Flaccid Sails on Warcraft Logs'>
-                        <img className='header-logo-image' src={Images.logo} alt='Flaccid Sails on Warcraft Logs' />
+                <a className='header-brand' href='https://forever.warcraftlogs.com/guild/id/834136'
+                    target='_blank' rel='noreferrer' aria-label='The Flaccid Sails on Warcraft Logs'
+                    title='The Flaccid Sails on Warcraft Logs'>
+                    <span className='header-logo'>
+                        <img className='header-logo-image' src={Images.logo} alt='' />
                         <img className='header-logo-border' src={Images.logoBorder} alt='' />
-                    </a>
-                    <a className='header-home-link' href={import.meta.env.BASE_URL} title='The Flaccid Sails home'>
-                        <h1 className='header-title' style={{ textShadow }}>
-                            <span>The </span>
-                            <span className='header-title-name'>Flaccid Sails</span>
-                        </h1>
-                    </a>
-                </div>
+                    </span>
+                    <h1 className='header-title' style={{ textShadow }}>
+                        <span>The </span>
+                        <span className='header-title-name'>Flaccid Sails</span>
+                    </h1>
+                </a>
                 <div className='header-tools'>
                     <HoverElement className='header-theme-trigger' side='DOWN' content={tooltip} hoverWithin>
                         <img className='header-theme-icon' src={Images.theme} alt='logo' />

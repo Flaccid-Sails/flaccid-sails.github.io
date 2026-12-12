@@ -1,3 +1,4 @@
+import { BossIcon } from './BossIcon';
 import { PlayerDTO } from '@src/models/PlayerDTO';
 import { ZoneDTO } from '@src/models/ZoneDTO';
 import { calculateTimeDifference, colorParse, getGearScore, sortComparers, toRoman, transformParse } from '@src/utils/helpers';
@@ -49,9 +50,7 @@ export function Player({ player, maxLevel, sortedCriteria, zones, logsAvailable 
                     const log = type === 'DPS' ? playerBoss?.dps : type === 'HEAL' ? playerBoss?.healer : playerBoss?.tank;
                     return playerBoss && log !== undefined && (
                         <div key={boss.id} className='player-log-row'>
-                            <img className='player-log-icon'
-                                src={boss.id < 0 ? Images.wowIcon : `https://assets.rpglogs.com/img/warcraft/bosses/${boss.id}-icon.jpg`}
-                                alt='' />
+                            <BossIcon className='player-log-icon' bossId={boss.id} />
                             <p className='player-log-name'>{boss.name}</p>
                             <p className={`${colorParse(log)} player-log-score`}>
                                 {log >= 0 ? log.toFixed(0) : '-'}

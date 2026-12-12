@@ -42,6 +42,7 @@ export interface RaidRecapDetails {
 }
 
 export interface RaidRecap {
+    rosterHash?: string;
     reportCount: number;
     pulls: number;
     kills: number;

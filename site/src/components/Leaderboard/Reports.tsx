@@ -1,3 +1,4 @@
+import { BossIcon } from './BossIcon';
 import { ReportDTO } from '@src/models/ReportDTO';
 import { ReportIndexEntry } from '@src/models/ReportIndexEntry';
 import { loadReport } from '@src/utils/data';
@@ -5,7 +6,6 @@ import { calculateTimeDifference, colorParse } from '@src/utils/helpers';
 import { Virtuoso } from 'react-virtuoso';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Images } from '@src/utils/images';
 import { ReportBossDTO } from '@src/models/ReportBossDTO';
 import { ReportLogDTO } from '@src/models/ReportLogDTO';
 import { PlayerDTO } from '@src/models/PlayerDTO';
@@ -183,9 +183,7 @@ export function Reports({ scrollParent, players: globalPlayers, reports: globalR
 
                         return (
                             <div key={`${boss.id}-${bossIndex}`} className='report-log-boss'>
-                                <img className='report-log-icon'
-                                    src={boss.id < 0 ? Images.wowIcon : `https://assets.rpglogs.com/img/warcraft/bosses/${boss.id}-icon.jpg`}
-                                    alt={bossNames.get(boss.id) ?? 'Boss'} />
+                                <BossIcon className='report-log-icon' bossId={boss.id} alt={bossNames.get(boss.id) ?? 'Boss'} />
                                 {result.map((log, i) => (
                                     <p key={i} className={colorParse(log?.log ?? 0)}>
                                         {log && log.log !== -1 ? log.log.toFixed(0) : '-'}
@@ -234,10 +232,8 @@ export function Reports({ scrollParent, players: globalPlayers, reports: globalR
                                             <span className='reports-boss-label'>Bosses</span>
                                             <span className='reports-boss-count'>{report.bosses.length}</span>
                                             {report.bosses.map((boss, bossIndex) => (
-                                                <img key={`${boss.id}-${bossIndex}`}
-                                                    className='reports-boss-icon'
-                                                    src={boss.id < 0 ? Images.wowIcon : `https://assets.rpglogs.com/img/warcraft/bosses/${boss.id}-icon.jpg`}
-                                                    alt={bossNames.get(boss.id) ?? 'Boss'} />
+                                                <BossIcon key={`${boss.id}-${bossIndex}`}
+                                                    className='reports-boss-icon' bossId={boss.id} alt={bossNames.get(boss.id) ?? 'Boss'} />
                                             ))}
                                         </span>
                                         <span className='reports-toggle-label'>View parses</span>
