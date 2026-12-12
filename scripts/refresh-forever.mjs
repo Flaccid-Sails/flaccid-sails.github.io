@@ -9,6 +9,7 @@ import { collectForever, sameGuild } from './forever-data.mjs';
 import { guildContentHash } from './deployment-plan.mjs';
 import { recordEquipment, recordGearScore } from './gear-history.mjs';
 import { openWowheadCache } from './wowhead-cache.mjs';
+import { guildRaidLogs } from './guild-raid-logs.mjs';
 import { collectRaidRecap } from './warcraft-logs-recap.mjs';
 import { rankedGearScores, recordObservedGear } from './ranked-gear-score.mjs';
 import { readGearArchive, removeDepartedGearArchives } from './gear-archive.mjs';
@@ -72,15 +73,25 @@ export async function publishForever(data, catalog, output) {
             estimatedEquippedItemLevel: reported ? undefined : bestGear?.maximum,
         };
     }));
+    const raid = guildRaidLogs(data.raidRecap?.reports, players, data.guild);
+    for (const [key, profile] of Object.entries(profiles)) profiles[key] = { ...profile, logHistory: raid.history.get(key) ?? [] };
+    for (const [key, logHistory] of raid.history) profiles[key] ??= { logHistory };
+    const sources = Object.keys(raid.logs).length
+        ? { ...data.sources, warcraftLogs: { status: 'available' } } : data.sources;
+    const reportIndex = [];
+    for (const report of raid.reports) {
+        reportIndex.push({ ...report, bosses: report.bosses.map(({ id, difficulty }) => ({ id, difficulty })),
+            file: await dataset('reports', report) });
+    }
     const characterIndex = {};
     for (const [key, profile] of Object.entries(profiles)) characterIndex[key] = await dataset('characters', profile);
     const snapshot = {
         schemaVersion: 2, mode: 'live', generatedAt: new Date().toISOString(),
         contentHash: guildContentHash({ ...data, players, profiles }, catalog),
-        guild: data.guild, players, parameters: data.parameters, sources: data.sources,
-        logs: {}, zones: [],
+        guild: data.guild, players, parameters: data.parameters, sources,
+        logs: raid.logs, zones: raid.zones,
         characterIndexFile: await dataset('indexes', characterIndex),
-        reportIndexFile: await dataset('indexes', []), dashboardFile: await dataset('indexes', []),
+        reportIndexFile: await dataset('indexes', reportIndex), dashboardFile: await dataset('indexes', raid.dashboard),
         raidRecapFile: data.raidRecap && await dataset('indexes', data.raidRecap),
         talentCatalogFile: await dataset('catalog', catalog),
     };

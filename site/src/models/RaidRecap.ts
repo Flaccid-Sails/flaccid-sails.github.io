@@ -9,6 +9,15 @@ export interface RaidPullReference {
     fightId: number;
 }
 
+export interface RaidReportSummary {
+    code: string;
+    title: string;
+    startTime: number;
+    zoneName?: string;
+    pulls: number;
+    kills: number;
+}
+
 export interface RaidRecapDetails {
     combatTime: number;
     totalDeaths: number;
@@ -42,4 +51,5 @@ export interface RaidRecap {
     closestWipe?: RaidPullReference & { health: number };
     details?: RaidRecapDetails;
     guild?: number;
+    reports?: RaidReportSummary[];
 }

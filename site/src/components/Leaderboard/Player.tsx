@@ -24,12 +24,12 @@ export function Player({ player, maxLevel, sortedCriteria, zones, logsAvailable 
         { type: 'DPS' as const, label: 'DPS', value: player.dps },
         { type: 'HEAL' as const, label: 'Heal', value: player.healer },
         { type: 'TANK' as const, label: 'Tank DPS', value: player.tank },
-    ].filter(score => logsAvailable && player.level === maxLevel && score.value !== undefined && score.value !== -1 && score.value !== 0);
+    ].filter(score => logsAvailable && player.level === maxLevel && score.value !== undefined && score.value >= 0);
     const showLastLogin = player.lastLogin > 0 && lastLogin !== 'Today' && (sortedCriteria === 'LOGGED IN' || !scores.length);
     const showProgress = player.level === maxLevel && player.difficulty !== undefined && player.difficulty !== -1 && scores.length > 0;
     const canViewEquipment = player.equipmentAvailable ?? player.level === maxLevel;
     const canViewTalents = player.talentsAvailable ?? player.level === 60;
-    const canViewLogs = logsAvailable && player.level === maxLevel;
+    const canViewLogs = logsAvailable && player.level === maxLevel && scores.length > 0;
 
     const openPlayerCharacter = (): void => {
         if (!canViewEquipment) return;
@@ -54,7 +54,7 @@ export function Player({ player, maxLevel, sortedCriteria, zones, logsAvailable 
                                 alt='' />
                             <p className='player-log-name'>{boss.name}</p>
                             <p className={`${colorParse(log)} player-log-score`}>
-                                {log && log !== -1 ? log.toFixed(0) : '-'}
+                                {log >= 0 ? log.toFixed(0) : '-'}
                             </p>
                         </div>
                     );
@@ -110,7 +110,7 @@ export function Player({ player, maxLevel, sortedCriteria, zones, logsAvailable 
                 </div>)}
                 {showProgress && <div className='player-stat'>
                     <span className='player-stat-label'>Progress</span>
-                    <span className='player-stat-value'>{player.killedBosses ?? 0} bosses</span>
+                    <span className='player-stat-value'>{player.killedBosses ?? 0} {player.killedBosses === 1 ? 'boss' : 'bosses'}</span>
                 </div>}
                 {showLastLogin && <div className='player-stat'>
                     <span className='player-stat-label'>Last login</span>

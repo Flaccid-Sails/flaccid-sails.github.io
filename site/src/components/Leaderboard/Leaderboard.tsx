@@ -16,6 +16,7 @@ import { TextInput } from '../TextInput/TextInput';
 const Dashboard = lazy(() => import('./Dashboard').then(module => ({ default: module.Dashboard })));
 import { Player } from './Player';
 import { Reports } from './Reports';
+import { LiveRaidReports } from './LiveRaidReports';
 import './leaderboard.scss';
 
 type TabType = 'PLAYERS' | 'REPORTS' | 'DASHBOARD';
@@ -52,7 +53,7 @@ export function Leaderboard({
     const [loadError, setLoadError] = useState(false);
 
     useEffect(() => {
-        if (selectedTab === 'PLAYERS' || !logsAvailable) return;
+        if (selectedTab === 'PLAYERS' || !logsAvailable || (selectedTab === 'REPORTS' && snapshot.mode === 'live')) return;
         let active = true;
         setLoadError(false);
         if (selectedTab === 'REPORTS') {
@@ -157,7 +158,7 @@ export function Leaderboard({
     return (
         <section className='leaderboard-root'>
             <div className='leaderboard-toolbar'>
-                {(selectedTab === 'PLAYERS' || logsAvailable) && <div className='leaderboard-search'>
+                {(selectedTab === 'PLAYERS' || logsAvailable || (selectedTab === 'REPORTS' && snapshot.raidRecapFile)) && <div className='leaderboard-search'>
                     <TextInput placeholder='Search' text={searchQuery} onInput={search} />
 
                 </div>}
@@ -206,7 +207,10 @@ export function Leaderboard({
                                 ? 'Waiting for the guild roster' : 'No players found'}</h1>
                         )}
                     </>}
-                    {selectedTab === 'REPORTS' && <>
+                    {selectedTab === 'REPORTS' && snapshot.mode === 'live' && (
+                        <LiveRaidReports snapshot={snapshot} searchQuery={searchQuery} />
+                    )}
+                    {selectedTab === 'REPORTS' && snapshot.mode === 'demo' && <>
                         {!logsAvailable && <p role='status' className='leaderboard-message'>This guild’s raid logs are not connected.{' '}
                             <a href='https://forever.warcraftlogs.com/' target='_blank' rel='noreferrer'>Browse Warcraft Logs Forever</a>
                         </p>}

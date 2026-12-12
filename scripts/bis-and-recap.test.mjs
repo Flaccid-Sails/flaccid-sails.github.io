@@ -401,7 +401,8 @@ test('raid ingestion discovers Normal raids and skips other difficulties while c
     const responses = [
         Response.json({ access_token: 'fixture-token' }),
         report({ reports: { data: [
-            { code: 'a', visibility: 'public', zone: null }, { code: 'a', visibility: 'public', zone: null },
+            { code: 'a', visibility: 'public', startTime: 123000, zone: null },
+            { code: 'a', visibility: 'public', startTime: 123000, zone: null },
             { code: 'b', visibility: 'private', zone: { id: 3100 } },
             { code: 'c', visibility: 'public', zone: { id: 3000 } },
         ] } }),
@@ -424,6 +425,14 @@ test('raid ingestion discovers Normal raids and skips other difficulties while c
             { type: 'dispel', timestamp: 213, sourceID: 2, targetID: 1 },
             { type: 'resurrect', timestamp: 209, sourceID: 2, targetID: 1 },
             { type: 'resurrect', timestamp: 214, sourceID: 1, targetID: 1 }]),
+        report({ report: {
+            damage: { data: [{ fightID: 3, roles: { tanks: { characters: [
+                { name: 'First', server: { name: 'Normal', region: 'EU' }, rankPercent: 0 },
+            ] } } }] },
+            healing: { data: [{ fightID: 3, roles: { healers: { characters: [
+                { name: 'Second', server: { name: 'Normal', region: 'EU' }, rankPercent: 87 },
+            ] } } }] },
+        } }),
         report({ report: { fights: [{ ...fight(1, 100, true, 0), difficulty: 10 }] } }),
     ];
     const result = await collectRaidRecap({
@@ -441,7 +450,13 @@ test('raid ingestion discovers Normal raids and skips other difficulties while c
         return responses.shift();
     });
     assert.equal(responses.length, 0);
-    const { details, ...highlights } = result;
+    const { details, reports, ...highlights } = result;
+    assert.deepEqual(reports, [
+        { code: 'a', title: 'New raid', startTime: 123000, endTime: 123350, zoneId: 0, zoneName: undefined,
+            pulls: 3, kills: 1, bosses: [{ id: 45, name: 'New raid boss', difficulty: 3, dps: [],
+                tanks: [{ name: 'First', realm: 'Normal', region: 'EU', log: 0 }],
+                healers: [{ name: 'Second', realm: 'Normal', region: 'EU', log: 87 }] }] },
+    ]);
     assert.deepEqual(highlights, {
         guild: 99, reportCount: 1, pulls: 3, kills: 1,
         mostDeaths: [{ name: 'First', count: 3 }], firstDeaths: [{ name: 'First', count: 2 }],
@@ -479,4 +494,5 @@ test('configured raid zone IDs restrict which public reports are fetched', async
         return Response.json({ data: { reportData: { report: { fights: [] } } } });
     });
     assert.equal(result.pulls, 0);
+    assert.deepEqual(result.reports, []);
 });

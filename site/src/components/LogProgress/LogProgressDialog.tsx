@@ -15,10 +15,10 @@ import { ChartBar } from '../Charts/ChartBar';
 import '../Frame/legacy.scss';
 import './log-progress.scss';
 
-const date = (timestamp: number) => new Intl.DateTimeFormat(undefined, {
+const date = (timestamp: number) => new Intl.DateTimeFormat('en-GB', {
     day: 'numeric', month: 'short', year: 'numeric',
 }).format(timestamp);
-const shortDate = (timestamp: number) => new Intl.DateTimeFormat(undefined, {
+const shortDate = (timestamp: number) => new Intl.DateTimeFormat('en-GB', {
     day: 'numeric', month: 'short',
 }).format(timestamp);
 const changeLabel = (change: number) => `${change > 0 ? '+' : ''}${change.toFixed(1)} pp`;
