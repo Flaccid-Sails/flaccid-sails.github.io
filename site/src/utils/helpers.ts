@@ -309,13 +309,17 @@ export function getGearScore(player: PlayerDTO, equipped = false): number | unde
     return adjusted ?? (legacy === undefined ? undefined : Math.round(Math.min(1, legacy / 1_000) * itemLevelScoreShare * gearScoreScale));
 }
 
+function sortGearScore(a: PlayerDTO, b: PlayerDTO): number {
+    return (getGearScore(b) ?? -1) - (getGearScore(a) ?? -1) || b.level - a.level;
+}
+
 export const sortComparers: Record<string, (a: PlayerDTO, b: PlayerDTO, order: 'ASC' | 'DESC') => number> = {
     'LOG': (a, b, order) => {
-        const result = sortLog(a, b);
+        const result = sortLog(a, b) || sortGearScore(a, b);
         return order === 'ASC' ? -result : result;
     },
     'GEARSCORE': (a, b, order) => {
-        const result = b.level - a.level || (getGearScore(b) ?? -1) - (getGearScore(a) ?? -1);
+        const result = sortGearScore(a, b);
         return order === 'ASC' ? -result : result;
     },
     'LOGGED IN': (a, b, order) => {
