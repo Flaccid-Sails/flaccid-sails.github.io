@@ -1,4 +1,5 @@
 import { PlayerDTO } from '@src/models/PlayerDTO';
+import { topRaidParses } from '@src/utils/helpers';
 import { useMemo } from 'react';
 import { ChartBar } from './ChartBar';
 
@@ -7,24 +8,21 @@ interface Props {
     label?: string;
     max?: number;
     valueLabel: string;
-    showOnlyIfFull?: boolean;
-    filterKilledBosses?: boolean;
+    overall?: boolean;
     selector: (player: PlayerDTO) => number;
 }
 
-export function HighestLog({ players, label, max = 100, valueLabel, showOnlyIfFull,
-    filterKilledBosses, selector }: Props) {
+export function HighestLog({ players, label, max = 100, valueLabel, overall, selector }: Props) {
     const highestLogs = useMemo(() => {
+        if (overall) return topRaidParses(players, selector);
         const maxDifficulty = Math.max(0, ...players.map(player => player.difficulty ?? 0));
-        const maxKilledBosses = Math.max(0, ...players.map(player => player.killedBosses ?? 0));
         let eligible = players.filter(player => selector(player) > 0);
-        const highestDifficulty = eligible.filter(player => player.difficulty === maxDifficulty &&
-            (!filterKilledBosses || player.killedBosses === maxKilledBosses));
+        const highestDifficulty = eligible.filter(player => player.difficulty === maxDifficulty);
         if (highestDifficulty.length >= 5) eligible = highestDifficulty;
         return eligible.sort((a, b) => selector(b) - selector(a)).slice(0, 5);
-    }, [players, filterKilledBosses, selector]);
+    }, [players, overall, selector]);
 
-    if (showOnlyIfFull && highestLogs.length < 5) return null;
+    if (overall && !highestLogs.length) return null;
 
     return <section className='wow-chart-panel highest-log' aria-label={label ?? valueLabel}>
         {label && <div className='wow-chart-heading'><h2>{label}</h2></div>}
@@ -35,7 +33,7 @@ export function HighestLog({ players, label, max = 100, valueLabel, showOnlyIfFu
                     const value = selector(player);
                     return <ChartBar key={`${player.realm}/${player.name}`}
                         characterClass={player.class} label={player.name} value={value} max={max}
-                        displayValue={`${Number.isInteger(value) ? value : value.toFixed(1)}%`}
+                        displayValue={`${value.toFixed(0)}%`}
                         valueLabel={valueLabel} />;
                 })}
         </div>

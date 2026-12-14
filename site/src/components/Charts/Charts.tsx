@@ -29,15 +29,13 @@ export function Charts({ players, maxLevel, theme }: Props): ReactNode {
                                 selector={a => a.dps!}
                                 max={100}
                                 valueLabel='DPS parse'
-                                showOnlyIfFull
-                                filterKilledBosses />
+                                overall />
                             <HighestLog players={players}
                                 label='Top healing parses'
                                 selector={a => a.healer!}
                                 max={100}
                                 valueLabel='Healing parse'
-                                showOnlyIfFull
-                                filterKilledBosses />
+                                overall />
                         </>}
                     </div>
                 </ScrollView>

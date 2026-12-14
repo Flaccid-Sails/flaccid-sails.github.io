@@ -1,4 +1,5 @@
 import { readFile, rename, writeFile } from 'node:fs/promises';
+import { meetsRosterLevel } from './collection-policy.mjs';
 import { rankedGearScores } from './ranked-gear-score.mjs';
 import { recordEquipment } from './gear-history.mjs';
 import { readGearArchive } from './gear-archive.mjs';
@@ -7,11 +8,13 @@ const directory = 'site/public/data/';
 const snapshotPath = directory + 'snapshot.json';
 const characterFile = /^characters\/[a-f0-9]{64}\.json$/;
 
-async function updateRankedScores(snapshot) {
+async function prepareRoster(snapshot) {
     if (!snapshot.players?.length || !snapshot.characterIndexFile) return;
     if (!/^indexes\/[a-f0-9]{64}\.json$/.test(snapshot.characterIndexFile)) throw new Error('Invalid character index.');
     const index = JSON.parse(await readFile(directory + snapshot.characterIndexFile, 'utf8'));
-    let changed = false;
+    const players = snapshot.players.filter(meetsRosterLevel);
+    let changed = players.length !== snapshot.players.length;
+    snapshot.players = players;
     for (const player of snapshot.players) {
         const profileFile = index[`${player.realm}/${player.name}`];
         if (!profileFile) continue;
@@ -42,6 +45,6 @@ try {
 if (snapshot) {
     if (snapshot.schemaVersion !== 2 || !['demo', 'live'].includes(snapshot.mode))
         throw new Error('Unsupported guild snapshot.');
-    await updateRankedScores(snapshot);
+    await prepareRoster(snapshot);
     console.log(`Using the existing ${snapshot.mode} snapshot; no API requests made.`);
 }

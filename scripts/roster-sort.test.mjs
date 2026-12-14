@@ -3,7 +3,26 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { runnerImport } from 'vite';
 
-const { module: { sortComparers } } = await runnerImport(fileURLToPath(new URL('../site/src/utils/helpers.ts', import.meta.url)));
+const { module: { sortComparers, topRaidParses } } = await runnerImport(fileURLToPath(new URL('../site/src/utils/helpers.ts', import.meta.url)));
+
+test('overall DPS and healing rank only players tied for the most bosses, even with fewer than five qualifiers', () => {
+    const players = [
+        { killedBosses: 1, dps: 99, healer: 98 },
+        { killedBosses: 3, dps: 44.6, healer: 73 },
+        { killedBosses: 3, dps: 44.7, healer: 51 },
+        { killedBosses: 2, dps: 80, healer: 90 },
+        { dps: 100, healer: 100 },
+    ];
+    assert.deepEqual(topRaidParses(players, p => p.dps), [players[2], players[1]]);
+    assert.deepEqual(topRaidParses(players, p => p.healer), [players[1], players[2]]);
+});
+
+test('a role with no qualifying parses has no winner', () => {
+    const players = [{ killedBosses: 1, healer: 95 }, { killedBosses: 2, dps: 62 }];
+    assert.deepEqual(topRaidParses(players, p => p.healer), []);
+    assert.deepEqual(topRaidParses([{ killedBosses: 0, dps: 90 }], p => p.dps), []);
+    assert.deepEqual(topRaidParses([], p => p.dps), []);
+});
 
 function assertOrder(criterion, descending) {
     const ascending = descending.toReversed();

@@ -1,3 +1,7 @@
+export function meetsRosterLevel(player) {
+    return player.level >= 10;
+}
+
 export function planCharacterRefresh(roster, cache, policy, now = Date.now()) {
     const hours = 3_600_000;
     return roster.filter(player => {

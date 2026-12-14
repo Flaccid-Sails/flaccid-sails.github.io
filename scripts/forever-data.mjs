@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { BlizzardError, BlizzardLimitError, itemIcon } from './blizzard-client.mjs';
 import { createCatalogItemLookup } from './item-levels.mjs';
 import { recordEquipment, recordGearScore } from './gear-history.mjs';
-import { planCharacterRefresh } from './collection-policy.mjs';
+import { meetsRosterLevel, planCharacterRefresh } from './collection-policy.mjs';
 import { recordObservedGear } from './ranked-gear-score.mjs';
 import { activeBisSpec } from '../site/src/utils/bis.ts';
 import { cleanTransmogDisplay } from '../site/src/utils/item-text.ts';
@@ -163,6 +163,7 @@ async function refreshCharacter(rosterPlayer, rosterCharacter, saved, optional, 
     const summary = await optional(characterPath);
     if (!summary || summary.id !== rosterPlayer.id || summary.guild?.id !== configuration.guildId) return;
     const player = mapPlayer(summary, { rank: rosterPlayer.rank, ruleset: configuration.ruleset, previous: rosterPlayer });
+    if (!meetsRosterLevel(player)) return;
     // A successful summary can stop reporting a level. Only this run's API values
     // outrank the gear history. An unavailable summary still leaves the saved player intact.
     player.itemLevel = number(summary.average_item_level, number(rosterCharacter?.average_item_level, -1));
@@ -244,9 +245,10 @@ export async function collectForever({ client, configuration, policy, previous, 
     const previousPlayers = hasSavedRoster ? previous.players : [];
     const oldById = new Map(previousPlayers.map(player => [player.id, player]));
     const rosterById = new Map(roster?.members.map(({ character }) => [character.id, character]));
-    const players = roster ? roster.members.map(member => mapPlayer(member.character, {
+    const rosterPlayers = roster ? roster.members.map(member => mapPlayer(member.character, {
         rank: member.rank, ruleset: configuration.ruleset, previous: oldById.get(member.character.id),
     })) : previousPlayers;
+    const players = rosterPlayers.filter(meetsRosterLevel);
     const characterProfiles = {};
     for (const player of players) {
         const key = `${player.realm}/${player.name}`;

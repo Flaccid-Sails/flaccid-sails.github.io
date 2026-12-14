@@ -1,5 +1,5 @@
 import { BossIcon } from './BossIcon';
-import { getGearScore } from '@src/utils/helpers';
+import { getGearScore, topRaidParses } from '@src/utils/helpers';
 import { PlayerDTO } from '@src/models/PlayerDTO';
 import { DashboardBossDTO } from '@src/models/DashboardBossDTO';
 import { useMemo } from 'react';
@@ -61,13 +61,8 @@ export function Dashboard({
         return filteredPlayers.length ? totalGearScore / filteredPlayers.length : 0;
     }, [players, maxLevel]);
 
-    const topDps = useMemo(() => {
-        return players.reduce((max, p) => (p.dps && p.dps > (max?.dps ?? 0) ? p : max), undefined as PlayerDTO | undefined);
-    }, [players]);
-
-    const topHealer = useMemo(() => {
-        return players.reduce((max, p) => (p.healer && p.healer > (max?.healer ?? 0) ? p : max), undefined as PlayerDTO | undefined);
-    }, [players]);
+    const topDps = useMemo(() => topRaidParses(players, p => p.dps ?? 0)[0], [players]);
+    const topHealer = useMemo(() => topRaidParses(players, p => p.healer ?? 0)[0], [players]);
 
     const findLog = (player: PlayerDTO, logs: DashboardLogDTO[]): number | undefined => {
         const log = logs.find(f => f.name === player.name && f.realm === player.realm);
@@ -111,15 +106,13 @@ export function Dashboard({
                     selector={a => a.dps!}
                     max={100}
                     valueLabel='DPS parse'
-                    showOnlyIfFull
-                    filterKilledBosses />
+                    overall />
                 <HighestLog players={players}
                     label='Top healing parses'
                     selector={a => a.healer!}
                     max={100}
                     valueLabel='Healing parse'
-                    showOnlyIfFull
-                    filterKilledBosses />
+                    overall />
             </div>
             {logsAvailable && <h1 className='dashboard-heading'>Boss Parses</h1>}
             <div className='dashboard-boss-list'>

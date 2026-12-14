@@ -74,15 +74,27 @@ test('a missing roster is unavailable, never demo players or evidence of an empt
     assert.deepEqual(client.calls, ['/data/wow/guild/test-guild', '/data/wow/guild/test-guild/roster']);
 });
 
-test('a temporarily unavailable guild retains the matching live roster and details', async () => {
+test('only characters at level 10 or higher join the roster, including after levelling up', async () => {
+    const character = { ...summary, level: 9, average_item_level: 60 };
+    const members = [{ character }, { character: { ...summary, id: 12, name: 'Other', level: 10 } }];
+    const client = mockClient({ '/data/wow/guild/test-guild/roster': { ...roster, members } });
+    const first = await collectForever({ client, configuration, policy });
+    assert.deepEqual(first.players.map(player => player.id), [12]);
+    character.level = 10;
+    const next = await collectForever({ client, configuration, policy, previous: { ...first, mode: 'live' } });
+    assert.deepEqual(next.players.map(player => player.id), [11, 12]);
+});
+
+test('a temporarily unavailable guild retains the matching live roster and details from level 10', async () => {
     const player = mapPlayer({ ...summary, level: 10 });
+    const low = mapPlayer({ ...summary, id: 12, name: 'Low', level: 9 });
     const previous = { mode: 'live', guild: { id: 42, region: 'eu', ruleset: 'PvE', name: 'Test Guild' },
-        players: [player], parameters: { lastUpdate: 100 } };
+        players: [player, low], parameters: { lastUpdate: 100 } };
     const saved = { equipment: [], statistics: {}, fetchedAt: Date.now() };
     const data = await collectForever({ client: mockClient({}), configuration, policy, previous,
-        profiles: { 'PvE/First Last': saved } });
+        profiles: { 'PvE/First Last': saved, 'PvE/Low Last': saved } });
     assert.deepEqual(data.players, [player]);
-    assert.deepEqual(data.profiles['PvE/First Last'], saved);
+    assert.deepEqual(data.profiles, { 'PvE/First Last': saved });
     assert.equal(data.sources.blizzard.roster, 'cached');
     assert.equal(data.parameters.lastUpdate, 100);
     const changedGuild = await collectForever({ client: mockClient({}), configuration: { ...configuration, guildId: 43 }, policy, previous });
@@ -602,6 +614,17 @@ test('the client recovers from a temporary token failure, a timeout and an inter
     const path = '/data/wow/guild/test-guild/roster';
     assert.deepEqual(await client.get(path), roster);
     assert.deepEqual(calls, ['/token', '/token', path, path, path]);
+});
+
+test('offline preparation drops characters below level 10 from older snapshots', async t => {
+    const directory = await mkdtemp(join(tmpdir(), 'forever-roster-'));
+    t.after(() => rm(directory, { recursive: true, force: true }));
+    const players = [9, 10, 60].map(level => mapPlayer({ ...summary, id: level, name: `Player${level}`, level }));
+    await publishForever({ players }, {}, join(directory, 'site/public/data'));
+    const prepared = spawnSync(process.execPath, [resolve('scripts/prepare-data.mjs')], { cwd: directory, encoding: 'utf8' });
+    assert.equal(prepared.status, 0, prepared.stderr);
+    const result = JSON.parse(await readFile(join(directory, 'site/public/data/snapshot.json'), 'utf8'));
+    assert.deepEqual(result.players.map(player => player.level), [10, 60]);
 });
 
 test('offline preparation preserves live data and a credential-free invocation requires consent', async () => {

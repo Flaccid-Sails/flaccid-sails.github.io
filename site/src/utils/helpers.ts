@@ -288,6 +288,14 @@ function getKilledBosses(obj: PlayerDTO): number {
         : 0;
 }
 
+export function topRaidParses(players: PlayerDTO[], select: (player: PlayerDTO) => number): PlayerDTO[] {
+    const mostBosses = Math.max(0, ...players.map(player => player.killedBosses ?? 0));
+    if (!mostBosses) return [];
+    return players.filter(player => player.killedBosses === mostBosses && select(player) > 0)
+        .sort((a, b) => select(b) - select(a))
+        .slice(0, 5);
+}
+
 function sortLog(a: PlayerDTO, b: PlayerDTO): number {
     const diffDA = getDifficulty(a);
     const diffDB = getDifficulty(b);
