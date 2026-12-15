@@ -26,8 +26,7 @@ export function Player({ player, maxLevel, sortedCriteria, zones, logsAvailable 
         { type: 'HEAL' as const, label: 'Heal', value: player.healer },
         { type: 'TANK' as const, label: 'Tank DPS', value: player.tank },
     ].filter(score => logsAvailable && player.level === maxLevel && score.value !== undefined && score.value >= 0);
-    const showLastLogin = player.lastLogin > 0 && (player.level < (maxLevel ?? 60)
-        || (lastLogin !== 'Today' && (sortedCriteria === 'LOGGED IN' || !scores.length)));
+    const showLastLogin = player.lastLogin > 0 && lastLogin !== 'Today' && (sortedCriteria === 'LOGGED IN' || !scores.length);
     const showProgress = player.level === maxLevel && player.difficulty !== undefined && player.difficulty !== -1 && scores.length > 0;
     const canViewEquipment = player.equipmentAvailable ?? player.level === maxLevel;
     const canViewTalents = player.talentsAvailable ?? player.level === 60;
