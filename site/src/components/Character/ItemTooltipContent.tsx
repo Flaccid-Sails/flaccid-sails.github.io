@@ -3,7 +3,7 @@ import type { EquipmentDTO } from '@src/models/EquipmentDTO';
 import type { PlayerDTO } from '@src/models/PlayerDTO';
 import type { TalentBuild } from '@src/models/Talents';
 import { Images, imageUrl, itemIcon } from '@src/utils/images';
-import { activeBisSpec, itemGuideRanks } from '@src/utils/bis';
+import { activeBisSpec, bisTierLabel, bisTiers, itemGuideRanks } from '@src/utils/bis';
 import { gearRating, projectedEquip } from '@src/utils/gear-rating';
 import { itemSetFor, itemTooltipData, tooltipArmor, tooltipRequirements, tooltipStats, withGuideMetadata, withObservedTooltip } from '@src/utils/item-tooltip-data';
 import { transmogName } from '@src/utils/item-text';
@@ -79,14 +79,22 @@ export function ItemTooltipContent({ item, label, player, equipment, talentBuild
                 GearScore: {contribution.toFixed(1)}
             </p>}
         </div>
-        {matching.length > 0 && <section className='item-tooltip-pane item-tooltip-bis'
-            aria-label={`${player.class} pre-raid ranks`}
-            style={{ '--rank-class-color': `var(--${player.class.toLowerCase().replaceAll(' ', '-')}-color)` } as CSSProperties}>
-            <h3><span>Specialization</span><span>Pre-Raid</span></h3>
-            <ul>{matching.map(match => <li key={match.id} className={match.rank === 1 ? 'rank-first' : undefined}>
-                <span>{icons[match.id] && <img src={itemIcon(icons[match.id])} alt='' />}{match.name}</span>
-                <span>{match.rank}</span>
-            </li>)}</ul>
-        </section>}
+        {matching.length > 0 && <div className='item-tooltip-pane'>
+            <table className='item-tooltip-bis' aria-label={`${player.class} BiS ranks`}
+                style={{ '--rank-class-color': `var(--${player.class.toLowerCase().replaceAll(' ', '-')}-color)` } as CSSProperties}>
+                <thead><tr>
+                    <th scope='col'>Specialization</th>
+                    {bisTiers.map(tier => <th scope='col' key={tier} aria-label={bisTierLabel(tier)}>
+                        {tier === 'pre-raid' ? 'PR' : tier.toUpperCase()}
+                    </th>)}
+                </tr></thead>
+                <tbody>{matching.map(match => <tr key={match.id}>
+                    <th scope='row'>{icons[match.id] && <img src={itemIcon(icons[match.id])} alt='' />}{match.name}</th>
+                    {match.ranks.map((rank, index) => <td key={bisTiers[index]} className={rank === 1 ? 'rank-first' : undefined}>
+                        {rank ?? '-'}
+                    </td>)}
+                </tr>)}</tbody>
+            </table>
+        </div>}
     </>;
 }

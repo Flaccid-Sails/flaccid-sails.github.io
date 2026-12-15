@@ -21,6 +21,15 @@ test('gear guide ranks the worn item by ID and keeps the published alternatives'
     assert.equal(compareGearToGuide(guide, [piece(-1, 'HEAD')]).get('HEAD').rank, undefined);
 });
 
+test('tooltips keep the T1 and Pre-Raid ranks in separate columns, including one-sided matches', () => {
+    const ranks = (id, spec) => itemGuideRanks('Paladin', id).find(match => match.id === spec).ranks;
+    assert.deepEqual(ranks(226992, 'paladin-protection'), [9, 1]);
+    assert.deepEqual(ranks(278488, 'paladin-retribution'), [1, undefined]);
+    assert.deepEqual(ranks(226970, 'paladin-retribution'), [undefined, 1]);
+    assert.equal(bisList('paladin-protection', 'pre-raid').CHEST[0].id, 226992);
+    assert.ok(bisList('mage-fire').OFF_HAND.length);
+});
+
 test('each ring and trinket can fill an interchangeable slot once', () => {
     const list = {
         FINGER_1: [item(10), item(20, 2)], FINGER_2: [item(20), item(10, 2)],
@@ -288,6 +297,18 @@ test('item level earns three quarters of the available credit, with the remainin
     assert.ok(points({ ...max, itemLevel: 65 }) > points({ ...max, quality: 'EPIC', itemLevel: 59 }));
 });
 
+test('only the newest matching tier scores and Pre-Raid earns half the rank bonus', () => {
+    const points = (id, slot) => {
+        const gear = { ...piece(id, slot), itemLevel: 70 };
+        return gearRating([gear], paladin.class, 'paladin-retribution').byItem.get(gear);
+    };
+    const bonus = (id, slot) => points(id, slot) - points(-1, slot);
+    const wrist = bisList('paladin-retribution').WRIST[0];
+    assert.ok(Math.abs(bonus(226970, 'WRIST') / bonus(wrist.id, 'WRIST') - 0.5) < 1e-10);
+    // Lionheart Helm ranks second in T1 and first in Pre-Raid.
+    assert.ok(Math.abs(bonus(12640, 'HEAD') / bonus(278488, 'HEAD') - 0.98) < 1e-10);
+});
+
 test('the first three BiS ranks score close together and full ranked blues still beat unlisted epics', () => {
     const list = bisList('paladin-retribution');
     const equipment = Object.entries(list).map(([slot, items]) => ({
@@ -322,12 +343,12 @@ test('the first three BiS ranks score close together and full ranked blues still
 test('the Forever Shockadin guide carries all of its published alternatives', () => {
     const shockadin = bisGuidesFor('Paladin').find(guide => guide.id === 'paladin-shockadin');
     assert.match(shockadin.source, /wowtbc\.gg\/warcraftforever\/bis-list\/shockadin-paladin/);
-    const list = bisList(shockadin.id);
+    const list = bisList(shockadin.id, 'pre-raid');
     assert.equal(list.HEAD.length, 10);
-    assert.equal(list.TRINKET_1.length, 12);
+    assert.equal(list.TRINKET_1.length, 11);
     assert.deepEqual(list.HEAD[1], {
-        id: 226976, name: 'Soulforge Greathelm', rank: 2, quality: 4, icon: 'inv_helmet_08',
-        source: 'Saving the Best for Last · Quest (Alliance)', delta: -1.5,
+        id: 226976, name: 'Soulforge Greathelm', rank: 2, quality: 4, icon: 'icons/inv_helmet_08.webp',
+        source: 'Saving the Best for Last · Quest (Alliance)', delta: -1,
     });
 });
 

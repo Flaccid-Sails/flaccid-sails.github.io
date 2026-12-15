@@ -2,9 +2,9 @@ import { useId, useRef, useState } from 'react';
 import { EquipmentDTO } from '@src/models/EquipmentDTO';
 import { PlayerDTO } from '@src/models/PlayerDTO';
 import { TalentBuild } from '@src/models/Talents';
-import { imageUrl, itemIcon } from '@src/utils/images';
+import { imageUrl } from '@src/utils/images';
 import {
-    activeBisSpec, BisItem, bisGuidesFor, bisList, compareGearToGuide, isTwoHanded,
+    activeBisSpec, BisItem, bisGuidesFor, bisList, bisTierLabel, bisTiers, compareGearToGuide, isTwoHanded,
 } from '@src/utils/bis';
 import { HoverElement } from '../Popups/HoverElement';
 import { CharacterItemTooltip } from './CharacterItem';
@@ -12,6 +12,7 @@ import type { TooltipContext } from './ItemTooltipContent';
 import { characterAsset, leftEquipmentSlots, rightEquipmentSlots, weaponEquipmentSlots } from './equipment-slots';
 
 const qualities = ['poor', 'common', 'uncommon', 'rare', 'epic', 'legendary'];
+const tierChoices = bisTiers.map(value => ({ value, label: bisTierLabel(value) }));
 const wowheadItem = (id: number) => `https://www.wowhead.com/forever/item=${id}`;
 
 interface PickerChoice { value: string; label: string }
@@ -69,7 +70,7 @@ function GearOption({ item, equipped, empty, slot, label, context }: {
     const fallback = characterAsset(`empty-slots/ui-paperdoll-slot-${empty}.webp`);
     const candidate: EquipmentDTO = {
         id: item.id, name: item.name, slot, quality: qualities[item.quality]?.toUpperCase() ?? 'COMMON',
-        media: item.icon ? itemIcon(item.icon) : fallback, itemLevel: -1,
+        media: imageUrl(item.icon) || fallback, itemLevel: -1,
         itemClass: '', itemSubclass: '', inventoryType: '', stats: [], requirements: [], spells: [], bonusStats: [], sockets: [],
     };
     return <li className={`gear-guide-option${equipped ? ' gear-guide-option-equipped' : ''}`}>
@@ -97,10 +98,11 @@ function GearOption({ item, equipped, empty, slot, label, context }: {
 
 export function CharacterGearGuide({ player, equipment, talentBuilds, selection, onSlotChange }: Props) {
     const [spec, setSpec] = useState('');
+    const [tier, setTier] = useState(bisTiers[0]);
     const guides = bisGuidesFor(player.class);
     const active = activeBisSpec(player, talentBuilds);
     const selected = guides.find(option => option.id === (spec || active)) ?? guides[0];
-    const list = selected && bisList(selected.id);
+    const list = selected && bisList(selected.id, tier);
     if (!selected || !list) return <p className='character-status' role='status'>Gear guide unavailable.</p>;
 
     const rows = compareGearToGuide(list, equipment);
@@ -139,13 +141,16 @@ export function CharacterGearGuide({ player, equipment, talentBuilds, selection,
                 </span>
             </a>
         </HoverElement>}
-        <div className='gear-guide-list-label'><span>Pre-Raid</span><span>{options.length} items</span></div>
+        <div className='gear-guide-list-label'>
+            <GearPicker label='Gear tier' value={tier} onChange={setTier} choices={tierChoices} />
+            <span>{options.length} items</span>
+        </div>
         {options.length ? <ol className='gear-guide-options' aria-label='Ranked gear'>
             {options.map(item => <GearOption key={item.id} item={item} equipped={currentItem?.id === item.id}
                 empty={empty} slot={slot} label={label} context={{ ...tooltipContext, guideSpec: selected.id }} />)}
         </ol> : <p className='character-status' role='status'>No recommendations for this slot.</p>}
         <a className='gear-guide-attribution' href={selected.source} target='_blank' rel='noreferrer'>
-            wowtbc.gg Pre-Raid
+            wowtbc.gg {bisTierLabel(tier)}
         </a>
     </section>;
 }

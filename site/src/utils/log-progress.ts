@@ -2,6 +2,10 @@ import type { PlayerLogEntry, LogRole } from '../models/PlayerLogEntry';
 import type { ReportDTO } from '../models/ReportDTO';
 import type { ZoneDTO } from '../models/ZoneDTO';
 
+export function reportRankingsUrl(code: string, version: 'forever' | 'classic' = 'forever') {
+    return `https://${version}.warcraftlogs.com/reports/${encodeURIComponent(code)}?view=rankings&boss=-2`;
+}
+
 export const logRoles: { value: LogRole; label: string }[] = [
     { value: 'dps', label: 'DPS' },
     { value: 'tanks', label: 'Tank DPS' },

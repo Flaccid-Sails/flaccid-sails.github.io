@@ -415,6 +415,7 @@
     "280065": {"effects":{"use_1":"Use: Crack open the bone, healing yourself for 480 to 530 and your nearest ally for 480 to 530."}},
     "280068": {"effects":{"fist_weapons_skill":"Equip: Increased Fist Weapons +1."}},
     "280082": {"damage":"104 - 157 Damage","dps":36.25},
+    "280951": {"effects":{"spell_power":"Equip: Increases healing done by magical spells and effects by up to 32."}},
     "281312": {"damage":"54 - 81 Damage","dps":19.85},
     "281319": {"bonusArmor":72},
     "281588": {"bonusArmor":115},

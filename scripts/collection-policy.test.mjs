@@ -7,8 +7,10 @@ const now = Date.parse('2026-10-07T12:00:00Z');
 const hour = 3_600_000;
 const player = (name, level = 60) => ({ name, realm: 'Preview', level });
 
-test('only level 60 players get detailed requests', () => {
-    assert.deepEqual(planCharacterRefresh([player('Low', 59), player('Ready'), player('High', 61)], {}, policy, now), [player('Ready')]);
+test('level 60 details take priority over lower-level summaries within the same budget', () => {
+    const roster = [player('Excluded', 9), player('Low', 59), player('Ready'), player('High', 61)];
+    assert.deepEqual(planCharacterRefresh(roster, {}, policy, now), [player('Ready'), player('Low', 59)]);
+    assert.deepEqual(planCharacterRefresh(roster, {}, { ...policy, maxCharactersPerRun: 1 }, now), [player('Ready')]);
 });
 
 test('fresh and inactive profiles are deferred while overdue profiles are queued', () => {

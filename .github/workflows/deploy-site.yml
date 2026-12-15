@@ -44,6 +44,35 @@ jobs:
         run: node scripts/refresh-talents.mjs
       - name: Verify the data pipeline
         run: npm test
+      - name: Select the daily BiS cache
+        id: bis-day
+        run: echo "date=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+      - name: Restore the latest WoW Forever BiS lists and item tooltips
+        id: bis-cache
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: |
+            site/src/data/bis.json
+            site/src/data/item-tooltips.json
+          key: forever-bis-v1-${{ steps.bis-day.outputs.date }}
+          restore-keys: forever-bis-v1-
+      - name: Refresh WoW Forever BiS lists from wowtbc.gg
+        id: refresh-bis
+        if: github.event_name == 'schedule' && steps.bis-cache.outputs.cache-hit != 'true'
+        run: |
+          cp site/src/data/{bis,item-tooltips}.json "$RUNNER_TEMP/"
+          if ! timeout 3m python3 -B scripts/refresh-bis.py; then
+            cp "$RUNNER_TEMP"/{bis,item-tooltips}.json site/src/data/
+            echo "::warning::WoWTBC refresh failed. Keeping the previous lists and tooltips until tomorrow."
+          fi
+      - name: Save today's BiS lists and item tooltips
+        if: steps.refresh-bis.outcome == 'success'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: |
+            site/src/data/bis.json
+            site/src/data/item-tooltips.json
+          key: ${{ steps.bis-cache.outputs.cache-primary-key }}
       - name: Restore the previous guild snapshot
         id: guild-cache
         uses: actions/cache/restore@v6.1.0

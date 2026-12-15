@@ -10,7 +10,7 @@ const available = (value: number | undefined) => value !== undefined && value >=
 const gearPair = (current?: number, best?: number) => {
     if (current === undefined && best === undefined) return undefined;
     return <span aria-label={`Current ${current ?? 'unknown'}, best ${best ?? current}`}>
-        {current === undefined ? '—' : formatWithCommas(current)} / {formatWithCommas(best ?? current!)}
+        {current === undefined ? '-' : formatWithCommas(current)} / {formatWithCommas(best ?? current!)}
     </span>;
 };
 

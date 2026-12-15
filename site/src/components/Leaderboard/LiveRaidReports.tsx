@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import type { RaidRecap } from '@src/models/RaidRecap';
 import type { Snapshot } from '@src/models/Snapshot';
 import { loadRaidRecap } from '@src/utils/data';
+import { reportRankingsUrl } from '@src/utils/log-progress';
+import { ReportLinkIcon } from './ReportLinkIcon';
 
 const reportDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -42,8 +44,7 @@ export function LiveRaidReports({ snapshot, searchQuery }: { snapshot: Snapshot;
         {reports.map(report => {
             const date = new Date(report.startTime);
             return <li className='reports-panel' key={report.code}>
-                <a className='reports-row' href={`https://forever.warcraftlogs.com/reports/${encodeURIComponent(report.code)}`}
-                    target='_blank' rel='noreferrer'>
+                <a className='reports-row' href={reportRankingsUrl(report.code)} target='_blank' rel='noreferrer'>
                     <span className='reports-identity'>
                         <strong className='reports-title'>{report.title}</strong>
                         <span className='reports-meta'>
@@ -55,7 +56,7 @@ export function LiveRaidReports({ snapshot, searchQuery }: { snapshot: Snapshot;
                         <span className='reports-boss-label'>{report.pulls} boss {report.pulls === 1 ? 'pull' : 'pulls'}</span>
                         <span className='reports-boss-label'>{report.kills} {report.kills === 1 ? 'kill' : 'kills'}</span>
                     </span>
-                    <span className='reports-toggle-label'>Warcraft Logs</span>
+                    <span className='reports-toggle-label'>Warcraft Logs<ReportLinkIcon /></span>
                 </a>
             </li>;
         })}

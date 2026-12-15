@@ -46,33 +46,33 @@ function ProgressChart({ series, selected, onSelect }: {
     return <section className='legacy-tree-panel log-progress-chart'>
         <header className='wow-chart-heading'><h2>Parse history</h2><span>Percentile · 0–100</span></header>
         <div className='log-progress-plot' ref={container}>
-        <svg viewBox={`0 0 ${width} 202`} role='group' aria-label='Parse percentile over time. Select a point to inspect a report.'>
-            {[0, 25, 50, 75, 100].map(tick => {
-                const y = bottom - tick / 100 * (bottom - top);
-                return <g key={tick}>
-                    <line x1={left} x2={right} y1={y} y2={y} className='log-progress-grid' />
-                    <text x={left - 9} y={y + 4} textAnchor='end' className='log-progress-axis'>{tick}</text>
-                </g>;
-            })}
-            {series.length > 1 && <>
-                <polygon points={`${left},${bottom} ${points.map(point => `${point.x},${point.y}`).join(' ')} ${right},${bottom}`}
-                    fill='#d8b66e12' />
-                <polyline points={points.map(point => `${point.x},${point.y}`).join(' ')} className='log-progress-line' />
-            </>}
-            {points.map((point, index) => <circle key={series[index].reportCode}
-                cx={point.x} cy={point.y} r={index === selected ? 6 : 4.5}
-                className={`log-progress-point ${colorParse(series[index].log)}${index === selected ? ' selected' : ''}`}
-                tabIndex={0} role='button' aria-pressed={index === selected}
-                aria-label={`${date(series[index].endTime)}: ${transformParse(series[index].log)}, ${series[index].reportTitle}`}
-                onFocus={() => onSelect(index)} onMouseEnter={() => onSelect(index)}
-                onClick={() => onSelect(index)} onKeyDown={event => {
-                    if (event.key === 'Enter' || event.key === ' ') { onSelect(index); event.preventDefault(); }
-                }}>
-                <title>{`${date(series[index].endTime)} · ${transformParse(series[index].log)} · ${series[index].reportTitle}`}</title>
-            </circle>)}
-            <text x={left} y='196' className='log-progress-axis'>{shortDate(first.endTime)}</text>
-            {duration > 0 && <text x={right} y='196' textAnchor='end' className='log-progress-axis'>{shortDate(latest.endTime)}</text>}
-        </svg>
+            <svg viewBox={`0 0 ${width} 202`} role='group' aria-label='Parse percentile over time. Select a point to inspect a report.'>
+                {[0, 25, 50, 75, 100].map(tick => {
+                    const y = bottom - tick / 100 * (bottom - top);
+                    return <g key={tick}>
+                        <line x1={left} x2={right} y1={y} y2={y} className='log-progress-grid' />
+                        <text x={left - 9} y={y + 4} textAnchor='end' className='log-progress-axis'>{tick}</text>
+                    </g>;
+                })}
+                {series.length > 1 && <>
+                    <polygon points={`${left},${bottom} ${points.map(point => `${point.x},${point.y}`).join(' ')} ${right},${bottom}`}
+                        fill='#d8b66e12' />
+                    <polyline points={points.map(point => `${point.x},${point.y}`).join(' ')} className='log-progress-line' />
+                </>}
+                {points.map((point, index) => <circle key={series[index].reportCode}
+                    cx={point.x} cy={point.y} r={index === selected ? 6 : 4.5}
+                    className={`log-progress-point ${colorParse(series[index].log)}${index === selected ? ' selected' : ''}`}
+                    tabIndex={0} role='button' aria-pressed={index === selected}
+                    aria-label={`${date(series[index].endTime)}: ${transformParse(series[index].log)}, ${series[index].reportTitle}`}
+                    onFocus={() => onSelect(index)} onMouseEnter={() => onSelect(index)}
+                    onClick={() => onSelect(index)} onKeyDown={event => {
+                        if (event.key === 'Enter' || event.key === ' ') { onSelect(index); event.preventDefault(); }
+                    }}>
+                    <title>{`${date(series[index].endTime)} · ${transformParse(series[index].log)} · ${series[index].reportTitle}`}</title>
+                </circle>)}
+                <text x={left} y='196' className='log-progress-axis'>{shortDate(first.endTime)}</text>
+                {duration > 0 && <text x={right} y='196' textAnchor='end' className='log-progress-axis'>{shortDate(latest.endTime)}</text>}
+            </svg>
         </div>
         <div className='log-progress-inspection' aria-live='polite'>
             <div><span className='log-progress-report-title'>{entry.reportTitle}</span>
@@ -110,7 +110,7 @@ function ProgressSeries({ series, player, query, matchingReportCodes }: {
             <div className='log-progress-summary-stat log-progress-change'>
                 <dt>Change since first</dt>
                 <dd className={series.length < 2 ? '' : summary.change > 0 ? 'log-progress-gain' : summary.change < 0 ? 'log-progress-loss' : ''}>
-                    {series.length > 1 ? <>{summary.change > 0 ? '+' : ''}{summary.change.toFixed(1)}<small>pp</small></> : '—'}
+                    {series.length > 1 ? <>{summary.change > 0 ? '+' : ''}{summary.change.toFixed(1)}<small>pp</small></> : '-'}
                 </dd>
                 <span>{series.length} {series.length === 1 ? 'report' : 'reports'}</span>
             </div>

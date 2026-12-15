@@ -2,6 +2,8 @@ import { BossIcon } from './BossIcon';
 import { ReportDTO } from '@src/models/ReportDTO';
 import { ReportIndexEntry } from '@src/models/ReportIndexEntry';
 import { loadReport } from '@src/utils/data';
+import { reportRankingsUrl } from '@src/utils/log-progress';
+import { ReportLinkIcon } from './ReportLinkIcon';
 import { calculateTimeDifference, colorParse } from '@src/utils/helpers';
 import { Virtuoso } from 'react-virtuoso';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -136,8 +138,8 @@ function ReportPreview({ entry, anchor, scrollParent, zoneName, renderDetails, i
             <ReportDetails entry={entry} renderDetails={renderDetails} />
             {!entry.code.startsWith('demo-') && (
                 <a className='reports-external-link'
-                    href={`https://classic.warcraftlogs.com/reports/${entry.code}`}
-                    target='_blank' rel='noreferrer'>Open full report on Warcraft Logs</a>
+                    href={reportRankingsUrl(entry.code, 'classic')}
+                    target='_blank' rel='noreferrer'>Open full report on Warcraft Logs<ReportLinkIcon /></a>
             )}
         </div>, document.body
     );

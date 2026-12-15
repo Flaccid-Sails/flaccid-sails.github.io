@@ -1,7 +1,7 @@
 import type { EquipmentDTO } from '../models/EquipmentDTO';
 import type { PlayerApiDTO } from '../models/PlayerApiDTO';
 import type { TalentBuild } from '../models/Talents';
-import catalog from '../data/pre-raid-bis.json' with { type: 'json' };
+import catalog from '../data/bis.json' with { type: 'json' };
 import { isShockadinBuild } from './paladin-build.ts';
 
 const bisSource = 'https://wowtbc.gg/warcraftforever/bis-list/';
@@ -18,7 +18,7 @@ export interface BisItem {
 
 export type BisList = Record<string, BisItem[]>;
 type CatalogEntry = [id: number, rank: number, delta?: number];
-type BisGuide = { slug: string; slots: Record<string, CatalogEntry[]> };
+type BisGuide = { slug: string; lists: Record<string, Record<string, CatalogEntry[]>> };
 type GearMetadata = [name: string, quality: number, icon: string, source: string];
 
 const { guides, items } = catalog as unknown as {
@@ -26,6 +26,11 @@ const { guides, items } = catalog as unknown as {
     items: Record<string, GearMetadata>;
 };
 const slug = (name: string) => name.toLowerCase().replaceAll(' ', '-');
+export const bisTiers = catalog.tiers;
+
+export function bisTierLabel(tier: string) {
+    return tier === 'pre-raid' ? 'Pre-Raid' : 'Tier ' + tier.slice(1);
+}
 
 export function bisGuidesFor(characterClass: string) {
     const prefix = slug(characterClass) + '-';
@@ -51,10 +56,10 @@ export function activeBisSpec(player: Pick<PlayerApiDTO, 'class'>, builds?: Tale
     return guides[id] ? id : undefined;
 }
 
-export function bisList(spec: string) {
-    const guide = guides[spec];
-    if (!guide) return undefined;
-    return Object.fromEntries(Object.entries(guide.slots).map(([slot, list]) => [slot, list.map(([id, rank, delta]) => {
+export function bisList(spec: string, tier = bisTiers[0]) {
+    const slots = guides[spec]?.lists?.[tier];
+    if (!slots) return undefined;
+    return Object.fromEntries(Object.entries(slots).map(([slot, list]) => [slot, list.map(([id, rank, delta]) => {
         const [name, quality, icon, source] = items[id];
         return { id, name, rank, quality, icon, source, delta };
     })])) satisfies BisList;
@@ -66,10 +71,19 @@ export function guideItemDisplay(id: number) {
 
 export function itemGuideRanks(characterClass: string, itemId: number) {
     return bisGuidesFor(characterClass).flatMap(spec => {
-        const ranks = Object.values(guides[spec.id].slots)
-            .flatMap(items => items.filter(([id]) => id === itemId).map(([, rank]) => rank));
-        return ranks.length ? [{ ...spec, rank: Math.min(...ranks) }] : [];
-    }).sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name));
+        const ranks = bisTiers.map(tier => {
+            const matches = Object.values(guides[spec.id].lists[tier])
+                .flatMap(items => items.filter(([id]) => id === itemId).map(([, rank]) => rank));
+            return matches.length ? Math.min(...matches) : undefined;
+        });
+        return ranks.some(Boolean) ? [{ ...spec, ranks }] : [];
+    }).sort((a, b) => {
+        for (const index of bisTiers.keys()) {
+            const difference = (a.ranks[index] ?? Infinity) - (b.ranks[index] ?? Infinity);
+            if (difference) return difference;
+        }
+        return a.name.localeCompare(b.name);
+    });
 }
 
 export function isTwoHanded(item?: Pick<EquipmentDTO, 'inventoryType'>) {

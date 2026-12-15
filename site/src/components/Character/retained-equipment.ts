@@ -2,7 +2,6 @@ import type { EquipmentDTO } from '@src/models/EquipmentDTO';
 import type { GearArchive, LegacyGearHistory, LegacyItem } from '@src/models/GearArchive';
 import { guideItemDisplay } from '@src/utils/bis';
 import { gearRating } from '@src/utils/gear-rating';
-import { itemIcon } from '@src/utils/images';
 
 type ArchivedItem = GearArchive['items'][number];
 export interface RetainedItem { item: EquipmentDTO; outfit: EquipmentDTO[]; spec: string | null; points: number }
@@ -18,7 +17,7 @@ function itemDetails(item: ArchivedItem, display?: GearArchive['display']): Equi
         ...item,
         name: saved?.name || item.name || name || '',
         quality: item.quality || qualities[quality ?? -1] || 'COMMON',
-        media: saved?.media || item.media || (icon ? itemIcon(icon) : ''),
+        media: saved?.media || item.media || icon || '',
     };
 }
 

@@ -184,10 +184,13 @@
 
 .gear-guide-list-label {
     display: flex;
+    align-items: center;
     justify-content: space-between;
-    margin: 0 15px 4px;
+    margin: 0 15px 4px 8px;
     color: #d3b991;
     font-size: 12px;
+
+    .gear-picker { width: 180px; }
 }
 
 .gear-guide-option {

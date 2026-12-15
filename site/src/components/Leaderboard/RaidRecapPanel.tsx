@@ -5,6 +5,7 @@ import { loadRaidRecap } from '@src/utils/data';
 import './raid-recap.scss';
 
 import { Award, awardLeaders, pullUrl, RaidIcon, RaidRecapAwards } from './RaidRecapAwards';
+import { ReportLinkIcon } from './ReportLinkIcon';
 
 export function RaidRecapPanel({ snapshot }: { snapshot: Snapshot }) {
     const [result, setResult] = useState<{ file: string; recap?: RaidRecap }>();
@@ -54,7 +55,7 @@ export function RaidRecapPanel({ snapshot }: { snapshot: Snapshot }) {
                 {closest ? <>
                     {closest.health.toLocaleString(undefined, { maximumFractionDigits: 2 })}% health left
                     {!demo && <>{' · '}<a href={pullUrl(closest)}
-                        target='_blank' rel='noreferrer'>View pull</a></>}
+                        target='_blank' rel='noreferrer'>View pull<ReportLinkIcon /></a></>}
                 </> : 'No boss health recorded'}
             </Award>
         </ul>{recap.details && <RaidRecapAwards details={recap.details} demo={demo} />}</> : <p className='raid-recap-empty' role='status'>

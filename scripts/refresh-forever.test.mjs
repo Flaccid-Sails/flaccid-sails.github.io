@@ -19,6 +19,7 @@ const member = { character: { id: 11, name: 'First', surname: 'Last', level: 10,
 const clientFactory = () => ({ async get(path) {
     if (path === '/data/wow/guild/test-guild') return { id: 42, name: 'Test Guild' };
     if (path === '/data/wow/guild/test-guild/roster') return { guild: { id: 42 }, members: [member] };
+    if (path === '/profile/wow/character/first-last') return { id: 11, guild: { id: 42 }, last_login_timestamp: 1234567890000 };
     throw new Error('Unexpected fixture request');
 } });
 
@@ -49,6 +50,7 @@ test('CI collects from injected credentials without an env file and persists onl
     assert.equal(snapshot.sources.warcraftLogs.status, 'unavailable');
     assert.equal(snapshot.players[0].name, 'First Last');
     assert.equal(snapshot.players[0].class, 'Paladin');
+    assert.equal(snapshot.players[0].lastLogin, 1234567890000);
     await assert.rejects(readFile(join(directory, '.env.local')), { code: 'ENOENT' });
     const output = join(directory, 'site/public/data');
     for (const file of await readdir(output, { recursive: true })) {
@@ -230,8 +232,8 @@ test('refresh logs progress and request counts without logging credentials or re
             return Response.json(await clientFactory().get(new URL(url).pathname));
         } }) });
     const output = logs.join('\n');
-    assert.match(output, /Blizzard roster available: 1 players; 0 character profiles queued/);
-    assert.match(output, /Blizzard usage: 3 requests \(0 retries\); 0 item cache hits/);
+    assert.match(output, /Blizzard roster available: 1 players; 1 character profiles queued/);
+    assert.match(output, /Blizzard usage: 4 requests \(0 retries\); 0 item cache hits/);
     assert.match(output, /Saved guild snapshot/);
     for (const secret of [environment.BLIZZARD_CLIENT_SECRET, 'fixture-private-token', 'synthetic-remote-token'])
         assert.ok(!output.includes(secret));

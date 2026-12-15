@@ -17,7 +17,6 @@ import { CharacterModel } from './CharacterModel';
 import { CloseButton } from '../Button/CloseButton';
 import { PlayerPortrait } from '../Portrait/PlayerPortrait';
 import { characterAsset, EquipmentSlot, leftEquipmentSlots, rightEquipmentSlots, weaponEquipmentSlots } from './equipment-slots';
-import { historySlot, retainedEquipment } from './retained-equipment';
 import './character.scss';
 import './character-gear-guide.scss';
 
@@ -39,6 +38,7 @@ export function CharacterDialog({ players }: Props) {
     const [selected, setSelected] = useState<PlayerDTO>();
     const player = selected && currentRosterPlayer(selected, players);
     const [details, setDetails] = useState<CharacterDetails>();
+    const [historyTools, setHistoryTools] = useState<typeof import('./retained-equipment')>();
     const [failed, setFailed] = useState(false);
     const [guideSelection, setGuideSelection] = useState<{ slot: string; fromEquipment?: boolean }>();
     const [openHistory, setOpenHistory] = useState<string>();
@@ -78,6 +78,8 @@ export function CharacterDialog({ players }: Props) {
         let active = true;
         setDetails(undefined);
         setFailed(false);
+        // Keep the BiS catalog out of the roster's initial download.
+        void import('./retained-equipment').then(setHistoryTools).catch(() => undefined);
         void readCharacterProfile(realm, name, (profile: CharacterDetails) => {
             if (!Array.isArray(profile?.equipment) || !profile.statistics) throw new Error('Missing character details');
             return profile;
@@ -116,8 +118,9 @@ export function CharacterDialog({ players }: Props) {
     }, [isOpen, close]);
 
     const characterClass = player?.class;
-    const history = useMemo(() => characterClass && details ? retainedEquipment(details.equipment, characterClass,
-        details.gearArchive, details.bestGear, details.gearScoreHistory) : undefined, [details, characterClass]);
+    const history = useMemo(() => characterClass && details && historyTools
+        ? historyTools.retainedEquipment(details.equipment, characterClass, details.gearArchive, details.bestGear, details.gearScoreHistory)
+        : undefined, [details, characterClass, historyTools]);
 
     if (!player) return null;
     const classSlug = player.class.toLowerCase().replaceAll(' ', '-');
@@ -133,7 +136,7 @@ export function CharacterDialog({ players }: Props) {
     const renderSlot = (slot: EquipmentSlot, side: 'LEFT' | 'RIGHT' | 'UP') => {
         const item = details?.equipment.find(item => item.slot === slot.key || slot.aliases?.includes(item.slot));
         return <CharacterItem key={slot.key} item={item} slot={slot} side={side} tooltipContext={tooltipContext} onOpenGuide={showGuide}
-            alternatives={history?.get(historySlot(slot.key))} historyOpen={openHistory === slot.key}
+            alternatives={historyTools && history?.get(historyTools.historySlot(slot.key))} historyOpen={openHistory === slot.key}
             onHistoryChange={open => setOpenHistory(current => open ? slot.key : current === slot.key ? undefined : current)} />;
     };
 

@@ -158,10 +158,18 @@ export function sameGuild(snapshot, configuration) {
         snapshot.guild.region === configuration.region && snapshot.guild.ruleset === configuration.ruleset;
 }
 
-async function refreshCharacter(rosterPlayer, rosterCharacter, saved, optional, lookupItemLevel, configuration, now) {
+async function refreshCharacter(rosterPlayer, rosterCharacter, saved, optional, lookupItemLevel, configuration, now, detailedLevel) {
     const characterPath = `/profile/wow/character/${encodeURIComponent(rosterPlayer.slug)}`;
     const summary = await optional(characterPath);
     if (!summary || summary.id !== rosterPlayer.id || summary.guild?.id !== configuration.guildId) return;
+    if (rosterPlayer.level < detailedLevel) {
+        const lastLogin = number(summary.last_login_timestamp);
+        return {
+            key: `${rosterPlayer.realm}/${rosterPlayer.name}`,
+            player: { lastLogin: lastLogin > 0 ? lastLogin : rosterPlayer.lastLogin },
+            profile: { ...saved, fetchedAt: now, detailsVersion: undefined },
+        };
+    }
     const player = mapPlayer(summary, { rank: rosterPlayer.rank, ruleset: configuration.ruleset, previous: rosterPlayer });
     if (!meetsRosterLevel(player)) return;
     // A successful summary can stop reporting a level. Only this run's API values
@@ -261,19 +269,21 @@ export async function collectForever({ client, configuration, policy, previous, 
     const cache = Object.fromEntries(players.flatMap(player => {
         const key = `${player.realm}/${player.name}`;
         const saved = characterProfiles[key];
-        return saved?.detailsVersion === detailsVersion
+        return saved?.fetchedAt && (player.level < policy.detailedLevel || saved.detailsVersion === detailsVersion)
             ? [[key, { fetchedAt: saved.fetchedAt, lastLogin: player.lastLogin > 0 ? player.lastLogin : now }]] : [];
     }));
     const lookupItemLevel = createCatalogItemLookup({ region: configuration.region, optional, useWowhead: policy.wowheadItemLevelFallback, wowheadCache });
     const rosterStatus = roster ? 'available' : hasSavedRoster ? 'cached' : 'unavailable';
-    const refreshCandidates = requireRoster && !roster ? [] : planCharacterRefresh(players, cache, policy, now);
+    const needsProfile = players.filter(player => player.level === policy.detailedLevel ||
+        !(rosterById.get(player.id)?.last_login_timestamp > 0));
+    const refreshCandidates = requireRoster && !roster ? [] : planCharacterRefresh(needsProfile, cache, policy, now);
     onProgress(`Blizzard roster ${rosterStatus}: ${players.length} players; ${refreshCandidates.length} character profiles queued.`);
     for (const [index, player] of refreshCandidates.entries()) {
         onProgress(`Refreshing character profile ${index + 1}/${refreshCandidates.length}.`);
         try {
             const key = `${player.realm}/${player.name}`;
             const refreshed = await refreshCharacter(player, rosterById.get(player.id), characterProfiles[key],
-                optional, lookupItemLevel, configuration, now);
+                optional, lookupItemLevel, configuration, now, policy.detailedLevel);
             if (refreshed) {
                 if (key !== refreshed.key) delete characterProfiles[key];
                 Object.assign(player, refreshed.player);

@@ -117,7 +117,7 @@ test('an actually empty roster clears old membership; a mismatched guild or tran
     await assert.rejects(collectForever({ client: mockClient({ '/data/wow/guild/test-guild': new BlizzardError(503) }), configuration, policy }), /503/);
 });
 
-test('only level-60 overdue profiles are requested, while unavailable details do not break the roster', async () => {
+test('a roster login skips the lower-level summary, while unavailable details do not break the roster', async () => {
     const client = mockClient({ '/data/wow/guild/test-guild/roster': { guild: { id: 42 }, members: [
         { character: { ...summary, level: 10 }, rank: 3 },
         { character: { ...summary, id: 12, name: 'Other' }, rank: 4 },
@@ -128,6 +128,27 @@ test('only level-60 overdue profiles are requested, while unavailable details do
     assert.ok(!client.calls.some(path => path.includes('first-last')));
     assert.ok(client.calls.some(path => path.endsWith('other-last')));
     assert.equal(data.players[1].equipmentAvailable, false);
+});
+
+test('lower levels cache just the login lookup and get full details immediately at level 60', async () => {
+    const path = '/profile/wow/character/first-last';
+    const character = { ...summary, level: 59, last_login_timestamp: undefined };
+    const routes = {
+        '/data/wow/guild/test-guild/roster': { ...roster, members: [{ character }] },
+        [path]: { ...summary, level: 59 },
+    };
+    const client = mockClient(routes);
+    const first = await collectForever({ client, configuration, policy });
+    assert.equal(first.players[0].lastLogin, summary.last_login_timestamp);
+    assert.deepEqual(client.calls.filter(url => url.startsWith('/profile/')), [path]);
+    const cached = { previous: { ...first, mode: 'live' }, profiles: first.profiles };
+    const next = mockClient(routes);
+    const data = await collectForever({ client: next, configuration, policy, ...cached });
+    assert.equal(data.players[0].lastLogin, summary.last_login_timestamp);
+    assert.ok(!next.calls.includes(path));
+    character.level = routes[path].level = 60;
+    await collectForever({ client: next, configuration, policy, ...cached });
+    assert.ok(next.calls.includes(path + '/equipment'));
 });
 
 test('reaching the Blizzard limit after fetching the roster defers remaining profiles without losing their saved data', async () => {
