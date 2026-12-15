@@ -1,4 +1,4 @@
-# Flaccid Sails
+# The Flaccid Sails
 
 A static guild site for World of Warcraft: Forever. It supports Blizzard-only guild snapshots without Warcraft Logs. A fresh checkout uses demo data until a live snapshot is collected.
 

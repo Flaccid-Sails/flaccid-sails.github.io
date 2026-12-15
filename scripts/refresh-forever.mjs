@@ -118,7 +118,7 @@ export async function refreshForever({ args = process.argv.slice(2), environment
     const env = args.includes('--from-env') ? environment : parseEnv(await readFile(resolve(directory, '.env.local'), 'utf8'));
     const configuration = {
         region: env.BLIZZARD_REGION ?? 'eu', guildId: Number(env.BLIZZARD_GUILD_ID),
-        guildSlug: env.BLIZZARD_GUILD_SLUG, guildName: env.BLIZZARD_GUILD_NAME ?? 'Flaccid Sails',
+        guildSlug: env.BLIZZARD_GUILD_SLUG, guildName: env.BLIZZARD_GUILD_NAME ?? 'The Flaccid Sails',
         ruleset: env.BLIZZARD_RULESET?.toLowerCase() === 'pvp' ? 'PvP' : 'PvE',
     };
     if (!configuration.guildSlug || !/^[\p{L}\p{N}-]+$/u.test(configuration.guildSlug) ||

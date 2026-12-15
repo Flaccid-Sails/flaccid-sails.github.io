@@ -20,7 +20,7 @@ export function JoinInfo({ theme, color }: Props): React.ReactNode {
             <div className='join-panel'>
                 <Frame theme={theme} contentClassName='join-panel-content' style={{ backgroundColor: color }}>
                     <iframe src='https://discord.com/widget?id=640994377791176752&theme=dark'
-                        title='Flaccid Sails Discord'
+                        title='The Flaccid Sails Discord'
                         width='350'
                         height='500'
                         frameBorder={0}
