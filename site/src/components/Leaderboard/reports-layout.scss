@@ -137,6 +137,31 @@
     list-style: none;
 }
 
+.live-report {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+
+    .reports-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        column-gap: 8px;
+    }
+
+    .reports-toggle-label {
+        min-height: 32px;
+    }
+
+    .reports-row:hover .reports-toggle-label, .live-report-healing:hover {
+        color: #fff4d5;
+        text-decoration: underline;
+    }
+
+    .live-report-healing {
+        grid-area: auto;
+    }
+}
+
 .reports-panel {
     position: relative;
     isolation: isolate;

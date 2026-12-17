@@ -21,7 +21,7 @@ test('guild roster cards average the best rank on each boss and keep only matchi
     const { guildRaidLogs } = await import('./guild-raid-logs.mjs');
     const parse = (log, realm = 'Normal', region = 'EU') => ({ name: 'SAILOR', realm, region, log });
     const boss = (id, dps, healers = []) => ({ id, name: 'Boss ' + id, difficulty: 3, tanks: [], dps, healers });
-    const report = (code, bosses) => ({ code, title: code, endTime: 100, zoneId: 3001, zoneName: 'Raid', bosses });
+    const report = (code, bosses) => ({ code, title: code, endTime: 100, zoneId: 3001, zoneName: 'Raid', bosses, historicalBosses: bosses });
     const data = guildRaidLogs([
         report('first', [boss(1, [parse(0), parse(100, 'PvP'), parse(100, 'Normal', 'US')]), boss(2, [], [parse(0)])]),
         report('second', [boss(1, [parse(80)]), boss(2, [parse(60)])]),

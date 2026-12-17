@@ -33,7 +33,7 @@ export function HighestLog({ players, label, max = 100, valueLabel, overall, sel
                     const value = selector(player);
                     return <ChartBar key={`${player.realm}/${player.name}`}
                         characterClass={player.class} label={player.name} value={value} max={max}
-                        displayValue={`${value.toFixed(0)}%`}
+                        displayValue={`${value.toFixed(overall ? 1 : 0)}%`}
                         valueLabel={valueLabel} />;
                 })}
         </div>

@@ -44,7 +44,7 @@ function ProgressChart({ series, selected, onSelect }: {
     const entry = series[selected];
 
     return <section className='legacy-tree-panel log-progress-chart'>
-        <header className='wow-chart-heading'><h2>Parse history</h2><span>Percentile · 0–100</span></header>
+        <header className='wow-chart-heading'><h2>Parse history</h2><span>Historical percentile · 0–100</span></header>
         <div className='log-progress-plot' ref={container}>
             <svg viewBox={`0 0 ${width} 202`} role='group' aria-label='Parse percentile over time. Select a point to inspect a report.'>
                 {[0, 25, 50, 75, 100].map(tick => {

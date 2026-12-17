@@ -1,14 +1,18 @@
 import { guildMemberLookup } from './guild-raid-logs.mjs';
 import { summarizeRaidRecap } from './raid-recap.mjs';
+import { profilePercentiles } from './warcraft-logs-percentiles.mjs';
+import { raidBudget, usageFields } from './warcraft-logs-quota.mjs';
 
 const host = 'https://forever.warcraftlogs.com';
 const normalRaidDifficulty = 3;
 const reportList = `query RaidReports($guild: Int!) {
+    ${usageFields}
     reportData { reports(guildID: $guild, limit: 5) {
         data { code visibility startTime endTime zone { id name } }
     }}
 }`;
 const reportFights = `query RaidFights($code: String!) {
+    ${usageFields}
     reportData { report(code: $code) {
         title region { compactName }
         masterData { actors(type: "Player") { id name server } }
@@ -16,6 +20,7 @@ const reportFights = `query RaidFights($code: String!) {
     }}
 }`;
 const reportEvents = `query RaidEvents($code: String!, $fights: [Int]!, $start: Float, $end: Float!, $filter: String!) {
+    ${usageFields}
     reportData { report(code: $code) {
         events(dataType: All, filterExpression: $filter, fightIDs: $fights, startTime: $start, endTime: $end, limit: 1000) {
             data nextPageTimestamp
@@ -23,23 +28,30 @@ const reportEvents = `query RaidEvents($code: String!, $fights: [Int]!, $start: 
     }}
 }`;
 
-const reportRankings = `query RaidRankings($code: String!) {
+const reportRankings = `query RaidRankings($code: String!, $kills: [Int]!) {
+    ${usageFields}
     reportData { report(code: $code) {
-        damage: rankings(playerMetric: dps)
-        healing: rankings(playerMetric: hps)
+        damage: rankings(fightIDs: $kills, playerMetric: dps, compare: Rankings, timeframe: Today)
+        healing: rankings(fightIDs: $kills, playerMetric: hps, compare: Rankings, timeframe: Today)
+        historicalDamage: rankings(fightIDs: $kills, playerMetric: dps, compare: Rankings, timeframe: Historical)
+        historicalHealing: rankings(fightIDs: $kills, playerMetric: hps, compare: Rankings, timeframe: Historical)
     }}
 }`;
 
-function rankedBosses(kills, rankings) {
-    if (!Array.isArray(rankings?.damage?.data) || !Array.isArray(rankings?.healing?.data))
+function rankedBosses(kills, damageRanks, healingRanks, onRank) {
+    if (!Array.isArray(damageRanks?.data) || !Array.isArray(healingRanks?.data))
         throw new Error('Warcraft Logs returned invalid report rankings.');
-    const damage = new Map(rankings.damage.data.map(row => [row.fightID, row]));
-    const healing = new Map(rankings.healing.data.map(row => [row.fightID, row]));
+    const damage = new Map(damageRanks.data.map(row => [row.fightID, row]));
+    const healing = new Map(healingRanks.data.map(row => [row.fightID, row]));
     function characters(row, role) {
         return (row?.roles?.[role]?.characters ?? [])
             .filter(c => c.name && c.server?.name && c.server.region &&
                 Number.isFinite(c.rankPercent) && c.rankPercent >= 0 && c.rankPercent <= 100)
-            .map(c => ({ name: c.name, realm: c.server.name, region: c.server.region, log: c.rankPercent }));
+            .map(c => {
+                const rank = { name: c.name, realm: c.server.name, region: c.server.region, log: c.rankPercent };
+                onRank?.(row, role, c, rank);
+                return rank;
+            });
     }
     return kills.map(fight => ({
         id: fight.encounterID, name: fight.name, difficulty: fight.difficulty,
@@ -56,7 +68,7 @@ async function requestJson(fetch, url, init) {
     return response.json();
 }
 
-export async function collectRaidRecap(environment, fetch = globalThis.fetch, players = []) {
+export async function collectRaidRecap(environment, fetch = globalThis.fetch, players = [], previous, onProgress = console.log) {
     const guild = Number(environment.WARCRAFT_LOGS_GUILD_ID);
     const id = environment.WARCRAFT_LOGS_CLIENT_ID;
     const secret = environment.WARCRAFT_LOGS_CLIENT_SECRET;
@@ -73,20 +85,32 @@ export async function collectRaidRecap(environment, fetch = globalThis.fetch, pl
     });
     if (!token) throw new Error('Warcraft Logs did not return a token.');
 
-    async function graphql(query, variables) {
+    const budget = raidBudget();
+    function requireBudget(points, database = 0) {
+        if (budget.canSpend(points, database)) return;
+        onProgress(`Warcraft Logs paused to preserve quota. ${budget.summary}`);
+        throw new Error('Warcraft Logs collection budget reached.');
+    }
+
+    async function graphql(query, variables, field = 'reportData') {
+        requireBudget(1);
         const payload = await requestJson(fetch, host + '/api/v2/client', {
             method: 'POST',
             headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
             body: JSON.stringify({ query, variables }),
         });
-        if (payload.errors?.length || !payload.data?.reportData) throw new Error('Warcraft Logs query failed.');
-        return payload.data.reportData;
+        budget.record(payload.data?.rateLimitData);
+        // A hidden character can fail independently of the rest of a batch.
+        if (!payload.data?.[field] || (payload.errors?.length && field !== 'characterData'))
+            throw new Error('Warcraft Logs query failed.');
+        return payload.data[field];
     }
 
     const { reports } = await graphql(reportList, { guild });
     const publicReports = new Map(reports.data.filter(({ visibility, zone }) =>
         visibility === 'public' && (!zoneIds.size || zoneIds.has(zone?.id))).map(report => [report.code, report]));
     const findMember = guildMemberLookup(players, environment.BLIZZARD_REGION ?? 'eu');
+    const percentiles = profilePercentiles(previous?.guild === guild ? previous.reports : [], findMember);
     const collected = [];
     for (const [code, { startTime, endTime, zone }] of publicReports) {
         const { report } = await graphql(reportFights, { code });
@@ -94,6 +118,10 @@ export async function collectRaidRecap(environment, fetch = globalThis.fetch, pl
         const fights = report.fights.filter(fight => fight.encounterID > 0 && fight.difficulty === normalRaidDifficulty && !fight.inProgress &&
             typeof fight.kill === 'boolean' && fight.endTime > fight.startTime).sort((a, b) => a.startTime - b.startTime);
         if (!fights.length) continue;
+        const kills = fights.filter(fight => fight.kill);
+        // Reserve room for four ranking fields before paging through events.
+        const rankingPoints = kills.length ? 4 * (1 + 2 * kills.length) : 0;
+        const rankingDatabasePoints = kills.length ? 12 : 0;
         const actors = new Map(report.masterData.actors.map(actor => {
             const member = findMember(actor.name, actor.server, report.region?.compactName);
             return [actor.id, { ...actor, name: member?.name ?? actor.name, guildMember: Boolean(member) }];
@@ -109,6 +137,7 @@ export async function collectRaidRecap(environment, fetch = globalThis.fetch, pl
         let start = Math.min(...fights.map(fight => fight.startTime));
         const seenEvents = new Set();
         while (start <= end) {
+            requireBudget(rankingPoints + 1, rankingDatabasePoints);
             const { report: page } = await graphql(reportEvents, {
                 code, fights: fights.map(fight => fight.id), start, end, filter: encounterEvents,
             });
@@ -137,11 +166,19 @@ export async function collectRaidRecap(environment, fetch = globalThis.fetch, pl
             if (!Number.isFinite(next) || next <= start) throw new Error('Warcraft Logs event pagination did not advance.');
             start = next;
         }
-        const kills = fights.filter(fight => fight.kill);
-        const bosses = kills.length ? rankedBosses(kills, (await graphql(reportRankings, { code })).report) : [];
+        let bosses = [], historicalBosses = [];
+        if (kills.length) {
+            requireBudget(rankingPoints, rankingDatabasePoints);
+            const { report: ranks } = await graphql(reportRankings, { code, kills: kills.map(fight => fight.id) });
+            bosses = rankedBosses(kills, ranks.damage, ranks.healing);
+            historicalBosses = rankedBosses(kills, ranks.historicalDamage, ranks.historicalHealing,
+                (row, role, character, rank) => percentiles.add(code, zone?.id, row, role, character, rank));
+        }
         collected.push({ code, title: report.title || zone?.name || 'Raid report', startTime,
-            endTime: endTime || startTime + end, zoneId: zone?.id ?? 0, zoneName: zone?.name, pulls, bosses });
+            endTime: endTime || startTime + end, zoneId: zone?.id ?? 0, zoneName: zone?.name, pulls, bosses, historicalBosses });
     }
+    await percentiles.resolve(graphql, budget, onProgress);
+    onProgress(`Warcraft Logs: ${budget.summary}`);
     const raidReports = collected.map(({ pulls, ...report }) => ({
         ...report, pulls: pulls.length, kills: pulls.filter(pull => pull.kill).length,
     })).sort((a, b) => b.startTime - a.startTime || a.code.localeCompare(b.code));

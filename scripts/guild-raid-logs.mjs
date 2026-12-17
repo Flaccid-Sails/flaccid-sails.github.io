@@ -18,28 +18,44 @@ export function guildRaidLogs(raidReports, players, guild) {
     const findMember = guildMemberLookup(players, guild?.region);
     const zoneMap = new Map();
     const reports = [];
-    function guildMembers(rankings) {
+    const historicalReports = [];
+    const precise = new Map();
+    function guildMembers(rankings, bossId, field) {
         const members = [];
         for (const ranking of rankings) {
             const player = findMember(ranking.name, ranking.realm, ranking.region);
-            if (player) members.push({ name: player.name, realm: player.realm, log: ranking.log });
+            if (!player) continue;
+            members.push({ name: player.name, realm: player.realm, log: ranking.log });
+            if (field && Number.isFinite(ranking.percent) && ranking.percent <= 100 && Math.floor(ranking.percent) === ranking.log) {
+                const key = `${player.realm}/${player.name}/${bossId}/${field}`;
+                precise.set(key, Math.max(precise.get(key) ?? 0, ranking.percent));
+            }
         }
         return members;
+    }
+    function guildBosses(bosses, historical = false) {
+        return bosses.map(boss => {
+            const result = { id: boss.id, difficulty: boss.difficulty };
+            for (const [role, field] of Object.entries(roleFields)) {
+                result[role] = guildMembers(boss[role], boss.id, historical && field);
+            }
+            return result;
+        });
     }
     for (const report of raidReports ?? []) {
         if (!report.bosses) continue; // Cached recaps from before rankings were collected.
         const { code, title, endTime, zoneId } = report;
-        const bosses = report.bosses.map(boss => ({
-            id: boss.id, difficulty: boss.difficulty,
-            dps: guildMembers(boss.dps), tanks: guildMembers(boss.tanks), healers: guildMembers(boss.healers),
-        }));
-        reports.push({ code, title, endTime, zoneId, bosses });
+        reports.push({ code, title, endTime, zoneId, bosses: guildBosses(report.bosses) });
+        // A pre-migration recap contains Today scores only. Never present
+        // those as historical results if a refresh fails.
+        if (!report.historicalBosses) continue;
+        historicalReports.push({ code, title, endTime, zoneId, bosses: guildBosses(report.historicalBosses, true) });
         if (!zoneMap.has(zoneId)) zoneMap.set(zoneId, { id: zoneId, name: report.zoneName || 'Unspecified raid', bosses: new Map() });
-        for (const boss of report.bosses) zoneMap.get(zoneId).bosses.set(boss.id, { id: boss.id, name: boss.name });
+        for (const boss of report.historicalBosses) zoneMap.get(zoneId).bosses.set(boss.id, { id: boss.id, name: boss.name });
     }
     const zones = [...zoneMap.values()].map(zone => ({ ...zone, bosses: [...zone.bosses.values()] }));
-    const dashboard = summarizeReports(reports, zones);
-    const history = collectPlayerLogHistory(reports);
+    const dashboard = summarizeReports(historicalReports, zones);
+    const history = collectPlayerLogHistory(historicalReports);
     const logs = {};
     for (const player of players) {
         const entries = history.get(`${player.realm}/${player.name}`);
@@ -54,7 +70,10 @@ export function guildRaidLogs(raidReports, players, guild) {
         const bosses = [...best.values()];
         const summary = { bosses, killedBosses: bosses.length, difficulty: entries[0].difficulty };
         for (const field of Object.values(roleFields)) {
-            const scores = bosses.flatMap(boss => boss[field] ?? []);
+            const scores = bosses.filter(boss => boss[field] !== undefined).map(boss => {
+                const percent = precise.get(`${player.realm}/${player.name}/${boss.bossId}/${field}`);
+                return Math.floor(percent) === boss[field] ? percent : boss[field];
+            });
             if (scores.length) summary[field] = scores.reduce((sum, score) => sum + score, 0) / scores.length;
         }
         logs[`${player.realm.toLowerCase().replaceAll(' ', '-')}-${player.name}`] = summary;

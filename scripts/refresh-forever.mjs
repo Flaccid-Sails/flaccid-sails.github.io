@@ -167,21 +167,22 @@ export async function refreshForever({ args = process.argv.slice(2), environment
         throw new RefreshError('A fresh guild roster is required for deployment.');
     const rosterKeys = data.players.map(player => `${player.realm}/${player.name}`).sort();
     const rosterHash = createHash('sha256').update(JSON.stringify(rosterKeys)).digest('hex');
+    let cached;
+    if (sameGuild(previous, configuration) && /^indexes\/[a-f0-9]{64}\.json$/.test(previous.raidRecapFile)) {
+        cached = await readFile(resolve(output, previous.raidRecapFile), 'utf8').then(JSON.parse).catch(() => null);
+    }
     try {
-        data.raidRecap = await collectRaidRecap(env, globalThis.fetch, data.players);
+        data.raidRecap = await collectRaidRecap(env, globalThis.fetch, data.players, cached, log);
         if (data.raidRecap) data.raidRecap.rosterHash = rosterHash;
     } catch {
         console.warn('Warcraft Logs recap refresh failed. Retaining the last available recap.');
-        if (sameGuild(previous, configuration) && /^indexes\/[a-f0-9]{64}\.json$/.test(previous.raidRecapFile)) {
-            const cached = await readFile(resolve(output, previous.raidRecapFile), 'utf8').then(JSON.parse).catch(() => null);
-            if (cached?.guild === Number(env.WARCRAFT_LOGS_GUILD_ID)) {
-                if (cached.rosterHash === rosterHash) data.raidRecap = cached;
-                else {
-                    // Older or differently scoped awards cannot be recomputed from winners alone.
-                    const { guild, reports, reportCount, pulls, kills, nemesis, closestWipe } = cached;
-                    data.raidRecap = { guild, reports, reportCount, pulls, kills, nemesis, closestWipe,
-                        mostDeaths: [], firstDeaths: [] };
-                }
+        if (cached?.guild === Number(env.WARCRAFT_LOGS_GUILD_ID)) {
+            if (cached.rosterHash === rosterHash) data.raidRecap = cached;
+            else {
+                // Older or differently scoped awards cannot be recomputed from winners alone.
+                const { guild, reports, reportCount, pulls, kills, nemesis, closestWipe } = cached;
+                data.raidRecap = { guild, reports, reportCount, pulls, kills, nemesis, closestWipe,
+                    mostDeaths: [], firstDeaths: [] };
             }
         }
     }

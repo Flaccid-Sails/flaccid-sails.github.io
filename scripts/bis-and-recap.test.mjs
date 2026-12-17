@@ -456,6 +456,12 @@ test('raid ingestion discovers Normal raids and skips other difficulties while c
             healing: { data: [{ fightID: 3, roles: { healers: { characters: [
                 { name: 'Second', server: { name: 'Normal', region: 'EU' }, rankPercent: 87 },
             ] } } }] },
+            historicalDamage: { data: [{ fightID: 3, roles: { tanks: { characters: [
+                { name: 'First', server: { name: 'Normal', region: 'EU' }, rankPercent: 6 },
+            ] } } }] },
+            historicalHealing: { data: [{ fightID: 3, roles: { healers: { characters: [
+                { name: 'Second', server: { name: 'Normal', region: 'EU' }, rankPercent: 82 },
+            ] } } }] },
         } }),
         report({ report: { fights: [{ ...fight(1, 100, true, 0), difficulty: 10 }] } }),
     ];
@@ -480,7 +486,10 @@ test('raid ingestion discovers Normal raids and skips other difficulties while c
         { code: 'a', title: 'New raid', startTime: 123000, endTime: 123350, zoneId: 0, zoneName: undefined,
             pulls: 3, kills: 1, bosses: [{ id: 45, name: 'New raid boss', difficulty: 3, dps: [],
                 tanks: [{ name: 'First', realm: 'Normal', region: 'EU', log: 0 }],
-                healers: [{ name: 'Second', realm: 'Normal', region: 'EU', log: 87 }] }] },
+                healers: [{ name: 'Second', realm: 'Normal', region: 'EU', log: 87 }] }],
+            historicalBosses: [{ id: 45, name: 'New raid boss', difficulty: 3, dps: [],
+                tanks: [{ name: 'First', realm: 'Normal', region: 'EU', log: 6 }],
+                healers: [{ name: 'Second', realm: 'Normal', region: 'EU', log: 82 }] }] },
     ]);
     assert.deepEqual(highlights, {
         guild: 99, reportCount: 1, pulls: 3, kills: 1,

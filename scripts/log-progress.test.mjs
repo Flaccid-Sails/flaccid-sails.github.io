@@ -10,6 +10,8 @@ const selection = { zoneId: 1, bossId: 1, difficulty: 3, role: 'dps' };
 test('full reports open the rankings view and keep the report code in the path', () => {
     assert.equal(reportRankingsUrl('abc#1'), 'https://forever.warcraftlogs.com/reports/abc%231?view=rankings&boss=-2');
     assert.equal(reportRankingsUrl('abc', 'classic'), 'https://classic.warcraftlogs.com/reports/abc?view=rankings&boss=-2');
+    assert.equal(reportRankingsUrl('abc', 'forever', 'hps'), 'https://forever.warcraftlogs.com/reports/abc?view=rankings&boss=-2&playermetric=hps');
+    assert.equal(reportRankingsUrl('abc', 'forever', 'dps'), 'https://forever.warcraftlogs.com/reports/abc?view=rankings&boss=-2&playermetric=dps');
 });
 
 test('search finds bosses and raid nights while retaining encounter identity and the full comparison history', () => {

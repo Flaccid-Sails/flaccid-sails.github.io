@@ -43,8 +43,9 @@ export function LiveRaidReports({ snapshot, searchQuery }: { snapshot: Snapshot;
     return <ul className='reports-pair live-reports-list' aria-label='Public raid reports' role='list'>
         {reports.map(report => {
             const date = new Date(report.startTime);
-            return <li className='reports-panel' key={report.code}>
-                <a className='reports-row' href={reportRankingsUrl(report.code)} target='_blank' rel='noreferrer'>
+            return <li className='reports-panel live-report' key={report.code}>
+                <a className='reports-row' href={reportRankingsUrl(report.code, 'forever', 'dps')} target='_blank' rel='noreferrer'
+                    title="Today's damage rankings on Warcraft Logs">
                     <span className='reports-identity'>
                         <strong className='reports-title'>{report.title}</strong>
                         <span className='reports-meta'>
@@ -56,7 +57,12 @@ export function LiveRaidReports({ snapshot, searchQuery }: { snapshot: Snapshot;
                         <span className='reports-boss-label'>{report.pulls} boss {report.pulls === 1 ? 'pull' : 'pulls'}</span>
                         <span className='reports-boss-label'>{report.kills} {report.kills === 1 ? 'kill' : 'kills'}</span>
                     </span>
-                    <span className='reports-toggle-label'>Warcraft Logs<ReportLinkIcon /></span>
+                    <span className='reports-toggle-label'>Damage<ReportLinkIcon /></span>
+                </a>
+                <a className='reports-toggle-label live-report-healing' href={reportRankingsUrl(report.code, 'forever', 'hps')}
+                    title="Today's healing rankings on Warcraft Logs"
+                    target='_blank' rel='noreferrer' aria-label={`${report.title} · Today's healing rankings on Warcraft Logs`}>
+                    Healing<ReportLinkIcon />
                 </a>
             </li>;
         })}
