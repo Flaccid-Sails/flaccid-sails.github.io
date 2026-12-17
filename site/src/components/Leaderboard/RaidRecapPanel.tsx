@@ -33,8 +33,8 @@ export function RaidRecapPanel({ snapshot }: { snapshot: Snapshot }) {
             <RaidIcon icon='inv_misc_book_09' />
             <div>
                 <h2 id='raid-recap-heading'>Raid Recap</h2>
-                {Boolean(recap?.pulls) && <p>{demo && 'Demo data · '}{recap?.reportCount} raid reports · {recap?.pulls} boss pulls
-                    {' · '}{recap?.kills} kills · {(recap?.pulls ?? 0) - (recap?.kills ?? 0)} wipes</p>}
+                {Boolean(recap?.pulls) && <p>{demo && 'Demo data, '}{recap?.reportCount} raid reports, {recap?.pulls} boss pulls
+                    {', '}{recap?.kills} kills, {(recap?.pulls ?? 0) - (recap?.kills ?? 0)} wipes</p>}
             </div>
             {recap?.guild && <a className='raid-recap-source' href={`https://forever.warcraftlogs.com/guild/id/${recap.guild}`}
                 target='_blank' rel='noreferrer'>Warcraft Logs</a>}
@@ -54,14 +54,14 @@ export function RaidRecapPanel({ snapshot }: { snapshot: Snapshot }) {
             <Award icon='inv_misc_pocketwatch_01' label='Closest Wipe' name={closest?.name}>
                 {closest ? <>
                     {closest.health.toLocaleString(undefined, { maximumFractionDigits: 2 })}% health left
-                    {!demo && <>{' · '}<a href={pullUrl(closest)}
+                    {!demo && <>{' '}<a href={pullUrl(closest)}
                         target='_blank' rel='noreferrer'>View pull<ReportLinkIcon /></a></>}
                 </> : 'No boss health recorded'}
             </Award>
         </ul>{recap.details && <RaidRecapAwards details={recap.details} demo={demo} />}</> : <p className='raid-recap-empty' role='status'>
             {!file ? 'Raid statistics will appear here once the guild’s public raid logs are connected.'
                 : result?.file !== file ? 'Loading raid recap…'
-                : recap ? 'No raid boss pulls in the latest public guild reports.' : 'The raid recap is temporarily unavailable.'}
+                    : recap ? 'No raid boss pulls in the latest public guild reports.' : 'The raid recap is temporarily unavailable.'}
         </p>}
     </section>;
 }

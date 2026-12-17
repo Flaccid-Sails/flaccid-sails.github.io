@@ -100,10 +100,18 @@
     object-fit: contain;
 }
 
-@media (width <= 560px) {
-    .raid-recap { padding-inline: 16px; }
-    .raid-recap-header { flex-wrap: wrap; }
-    .raid-recap-source { margin-inline-start: 54px; }
+@media (width <=560px) {
+    .raid-recap {
+        padding-inline: 16px;
+    }
+
+    .raid-recap-header {
+        flex-wrap: wrap;
+    }
+
+    .raid-recap-source {
+        margin-inline-start: 54px;
+    }
 }
 
 .raid-recap-collections {
@@ -111,7 +119,7 @@
     gap: 5px;
 }
 
-.raid-recap-collection > summary {
+.raid-recap-collection>summary {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -125,20 +133,22 @@
     list-style: none;
 }
 
-.raid-recap-collection > summary::-webkit-details-marker { display: none; }
+.raid-recap-collection>summary::-webkit-details-marker {
+    display: none;
+}
 
-.raid-recap-collection > summary::after {
+.raid-recap-collection>summary::after {
     width: 23px;
     height: 23px;
     background: url("/assets/gear-guide/arrow.webp") center / contain no-repeat;
     content: "";
 }
 
-.raid-recap-collection[open] > summary::after {
+.raid-recap-collection[open]>summary::after {
     background-image: url("/assets/gear-guide/arrow-open.webp");
 }
 
-.raid-recap-collection > summary span {
+.raid-recap-collection>summary span {
     margin-inline-start: auto;
     color: var(--raid-muted);
     font-size: 13px;

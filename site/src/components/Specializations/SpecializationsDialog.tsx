@@ -212,8 +212,8 @@ export function SpecializationsDialog({ players }: Props) {
                 </div>
                 <div className='talents-area'>
                     <div className='talents-summary'>
-                        <p>{player?.name ?? className}{player && ` · Level ${player.level}`}{isShockadin && ' · Shockadin'}
-                            <span>{player?.realm === 'Preview' ? ' · Sample build' : ''}</span></p>
+                        <p>{player?.name ?? className}{player && `, Level ${player.level}`}{isShockadin && ', Shockadin'}
+                            <span>{player?.realm === 'Preview' ? ', Sample build' : ''}</span></p>
                         <div className='talents-unspent'>Unspent Talents <strong>{builds ? Math.max(0, pointBudget - pointTotal) : '?'}</strong></div>
                     </div>
                     {!catalog && <p className='talents-loading'>{catalogFailed ? 'Talents are unavailable.' : 'Loading talents…'}</p>}
@@ -265,8 +265,8 @@ export function SpecializationsDialog({ players }: Props) {
                     <div className='talents-inner-frame' aria-hidden='true' />
                 </div>
                 {catalog && <footer className='talents-footer'>
-                    <span><a href='https://talentsforever.com/' target='_blank' rel='noreferrer'>Talents Forever · Chris Baldwin</a>
-                        {' · '}Art © Blizzard</span>
+                    <span><a href='https://talentsforever.com/' target='_blank' rel='noreferrer'>Talents Forever by Chris Baldwin</a>
+                        {'. '}Art © Blizzard</span>
                 </footer>}
             </div>
             {inspected && <aside className='talent-tooltip talent-inspect' aria-label={`${inspected.talent.name} details`}>

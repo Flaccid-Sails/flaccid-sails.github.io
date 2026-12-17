@@ -10,7 +10,9 @@
     font: 14px/1.28 Verdana, Geneva, sans-serif;
     text-shadow: 1px 1px 1px #000;
 
-    :where(*) { font-family: inherit; }
+    :where(*) {
+        font-family: inherit;
+    }
 }
 
 .item-tooltip-pane {
@@ -27,12 +29,29 @@
     margin-bottom: 3px;
 }
 
-.item-quality-poor { color: #9d9d9d; }
-.item-quality-uncommon { color: #1eff00; }
-.item-quality-rare { color: #2599ff; }
-.item-quality-epic { color: #b976ff; }
-.item-quality-legendary { color: #ff8000; }
-.item-quality-heirloom { color: #e6cc80; }
+.item-quality-poor {
+    color: #9d9d9d;
+}
+
+.item-quality-uncommon {
+    color: #1eff00;
+}
+
+.item-quality-rare {
+    color: #2599ff;
+}
+
+.item-quality-epic {
+    color: #b976ff;
+}
+
+.item-quality-legendary {
+    color: #ff8000;
+}
+
+.item-quality-heirloom {
+    color: #e6cc80;
+}
 
 .character-item-type {
     display: flex;
@@ -52,13 +71,30 @@
     }
 }
 
-.item-transmog { color: #ff86f6; }
-.item-level { color: #ffd100; }
-.item-tooltip-score { color: #309dff; }
+.item-transmog {
+    color: #ff86f6;
+}
+
+.item-level {
+    color: #ffd100;
+}
+
+.item-tooltip-score {
+    color: #309dff;
+}
+
 .item-attribute,
-.item-set-bonuses .is-active { color: #1eff00; }
-.item-enchant { color: #63e8cc; }
-.item-attribute:not(.item-use-effect) + .item-use-effect { margin-top: 6px; }
+.item-set-bonuses .is-active {
+    color: #1eff00;
+}
+
+.item-enchant {
+    color: #63e8cc;
+}
+
+.item-attribute:not(.item-use-effect)+.item-use-effect {
+    margin-top: 6px;
+}
 
 .item-set-bonuses {
     margin-block: 8px;
@@ -74,12 +110,25 @@
     text-align: center;
     font-variant-numeric: tabular-nums;
 
-    th { font-weight: normal; }
-    th:first-child { text-align: left; }
-    thead th { color: #ffd100; padding-bottom: 4px; }
-    .rank-first { color: #1eff00; }
+    th {
+        font-weight: normal;
+    }
 
-    th:not(:first-child), td {
+    th:first-child {
+        text-align: left;
+    }
+
+    thead th {
+        color: #ffd100;
+        padding-bottom: 4px;
+    }
+
+    .rank-first {
+        color: #1eff00;
+    }
+
+    th:not(:first-child),
+    td {
         position: relative;
         width: 2.6em;
     }
@@ -100,4 +149,3 @@
         border-radius: 2px;
     }
 }
-

@@ -61,7 +61,7 @@ export function LiveRaidReports({ snapshot, searchQuery }: { snapshot: Snapshot;
                 </a>
                 <a className='reports-toggle-label live-report-healing' href={reportRankingsUrl(report.code, 'forever', 'hps')}
                     title="Today's healing rankings on Warcraft Logs"
-                    target='_blank' rel='noreferrer' aria-label={`${report.title} · Today's healing rankings on Warcraft Logs`}>
+                    target='_blank' rel='noreferrer' aria-label={`${report.title}, Today's healing rankings on Warcraft Logs`}>
                     Healing<ReportLinkIcon />
                 </a>
             </li>;

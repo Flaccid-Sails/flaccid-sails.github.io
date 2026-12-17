@@ -152,7 +152,8 @@
         min-height: 32px;
     }
 
-    .reports-row:hover .reports-toggle-label, .live-report-healing:hover {
+    .reports-row:hover .reports-toggle-label,
+    .live-report-healing:hover {
         color: #fff4d5;
         text-decoration: underline;
     }
@@ -201,8 +202,8 @@
     text-align: left;
 }
 
-.reports-row,
-.reports-row * {
+button.reports-row,
+button.reports-row * {
     cursor: var(--engi-cursor), pointer;
 }
 

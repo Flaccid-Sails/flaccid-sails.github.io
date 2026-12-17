@@ -136,7 +136,7 @@ export function CharacterGearGuide({ player, equipment, talentBuilds, selection,
                 target='_blank' rel='noreferrer'>
                 <span className='gear-guide-icon'><img src={imageUrl(currentItem.media) || characterAsset(`empty-slots/ui-paperdoll-slot-${empty}.webp`)} alt='' /></span>
                 <span>
-                    <small className='gear-guide-current-label'>{currentRank ? `Equipped · Rank ${currentRank}` : 'Equipped'}</small>
+                    <small className='gear-guide-current-label'>{currentRank ? `Equipped (rank ${currentRank})` : 'Equipped'}</small>
                     <strong className={`gear-guide-${currentItem.quality.toLowerCase()}`}>{currentItem.name}</strong>
                 </span>
             </a>

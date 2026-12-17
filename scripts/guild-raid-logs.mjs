@@ -18,7 +18,8 @@ export function guildRaidLogs(raidReports, players, guild) {
     const findMember = guildMemberLookup(players, guild?.region);
     const zoneMap = new Map();
     const reports = [];
-    const historicalReports = [];
+    const historical = raidReports?.some(report => report.historicalBosses?.length);
+    const scoreReports = [];
     const precise = new Map();
     function guildMembers(rankings, bossId, field) {
         const members = [];
@@ -45,23 +46,24 @@ export function guildRaidLogs(raidReports, players, guild) {
     for (const report of raidReports ?? []) {
         if (!report.bosses) continue; // Cached recaps from before rankings were collected.
         const { code, title, endTime, zoneId } = report;
-        reports.push({ code, title, endTime, zoneId, bosses: guildBosses(report.bosses) });
-        // A pre-migration recap contains Today scores only. Never present
-        // those as historical results if a refresh fails.
-        if (!report.historicalBosses) continue;
-        historicalReports.push({ code, title, endTime, zoneId, bosses: guildBosses(report.historicalBosses, true) });
+        const today = { code, title, endTime, zoneId, bosses: guildBosses(report.bosses) };
+        reports.push(today);
+        const bosses = historical ? report.historicalBosses : report.bosses;
+        if (!bosses) continue;
+        scoreReports.push(historical ? { ...today, bosses: guildBosses(bosses, true) } : today);
         if (!zoneMap.has(zoneId)) zoneMap.set(zoneId, { id: zoneId, name: report.zoneName || 'Unspecified raid', bosses: new Map() });
-        for (const boss of report.historicalBosses) zoneMap.get(zoneId).bosses.set(boss.id, { id: boss.id, name: boss.name });
+        for (const boss of bosses) zoneMap.get(zoneId).bosses.set(boss.id, { id: boss.id, name: boss.name });
     }
     const zones = [...zoneMap.values()].map(zone => ({ ...zone, bosses: [...zone.bosses.values()] }));
-    const dashboard = summarizeReports(historicalReports, zones);
-    const history = collectPlayerLogHistory(historicalReports);
+    const dashboard = summarizeReports(scoreReports, zones);
+    const history = collectPlayerLogHistory(scoreReports);
     const logs = {};
     for (const player of players) {
         const entries = history.get(`${player.realm}/${player.name}`);
         if (!entries?.length) continue;
         const best = new Map();
         for (const entry of entries) {
+            if (!historical) entry.cachedToday = true;
             const field = roleFields[entry.role];
             if (!best.has(entry.bossId)) best.set(entry.bossId, { bossId: entry.bossId, difficulty: entry.difficulty });
             const boss = best.get(entry.bossId);

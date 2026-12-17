@@ -11,11 +11,12 @@ import { recordEquipment, recordGearScore } from './gear-history.mjs';
 import { openWowheadCache } from './wowhead-cache.mjs';
 import { guildRaidLogs } from './guild-raid-logs.mjs';
 import { collectRaidRecap } from './warcraft-logs-recap.mjs';
+import { WarcraftLogsQuotaError } from './warcraft-logs-quota.mjs';
 import { rankedGearScores, recordObservedGear } from './ranked-gear-score.mjs';
 import { readGearArchive, removeDepartedGearArchives } from './gear-archive.mjs';
 
 // Use only fixed local messages here. These errors are shown in Actions logs.
-class RefreshError extends Error {}
+class RefreshError extends Error { }
 
 function versionCharacterImages(player, profile) {
     const version = profile?.gearChangedAt ?? (profile?.equipment && profile.fetchedAt);
@@ -80,8 +81,10 @@ export async function publishForever(data, catalog, output) {
         ? { ...data.sources, warcraftLogs: { status: 'available' } } : data.sources;
     const reportIndex = [];
     for (const report of raid.reports) {
-        reportIndex.push({ ...report, bosses: report.bosses.map(({ id, difficulty }) => ({ id, difficulty })),
-            file: await dataset('reports', report) });
+        reportIndex.push({
+            ...report, bosses: report.bosses.map(({ id, difficulty }) => ({ id, difficulty })),
+            file: await dataset('reports', report)
+        });
     }
     const characterIndex = {};
     for (const [key, profile] of Object.entries(profiles)) characterIndex[key] = await dataset('characters', profile);
@@ -147,10 +150,12 @@ export async function refreshForever({ args = process.argv.slice(2), environment
     const cache = await openLookupCache(directory, 'blizzard-forever');
     const log = message => onProgress(`[${((performance.now() - started) / 1000).toFixed(1)}s] ${message}`);
     log(`Loaded ${Object.keys(profiles).length} saved character profiles.`);
-    const client = clientFactory({ clientId: env.BLIZZARD_CLIENT_ID,
+    const client = clientFactory({
+        clientId: env.BLIZZARD_CLIENT_ID,
         clientSecret: env.BLIZZARD_CLIENT_SECRET, region: configuration.region, cache, onProgress: log,
         intervalMs: policy.blizzardRequestIntervalMs, maxRetries: policy.maxRetries,
-        maxRequests: policy.maxBlizzardRequestsPerRun });
+        maxRequests: policy.maxBlizzardRequestsPerRun
+    });
     const wowheadCache = policy.wowheadItemLevelFallback === false ? undefined : await openWowheadCache(directory, profiles);
     const requireRoster = args.includes('--require-roster');
     let data;
@@ -171,30 +176,45 @@ export async function refreshForever({ args = process.argv.slice(2), environment
     if (sameGuild(previous, configuration) && /^indexes\/[a-f0-9]{64}\.json$/.test(previous.raidRecapFile)) {
         cached = await readFile(resolve(output, previous.raidRecapFile), 'utf8').then(JSON.parse).catch(() => null);
     }
+    const guild = Number(env.WARCRAFT_LOGS_GUILD_ID);
+    const profileCache = guild ? await openLookupCache(directory, 'warcraft-logs-forever') : undefined;
+    const pending = await profileCache?.get('profiles');
+    const progress = new Map(pending?.guild === guild && pending.snapshot === previous?.generatedAt ? pending.entries : []);
     try {
-        data.raidRecap = await collectRaidRecap(env, globalThis.fetch, data.players, cached, log);
+        data.raidRecap = await collectRaidRecap(env, globalThis.fetch, data.players, cached, log, progress);
         if (data.raidRecap) data.raidRecap.rosterHash = rosterHash;
-    } catch {
+    } catch (error) {
+        if (error instanceof WarcraftLogsQuotaError) {
+            if (progress.size) {
+                await profileCache.set('profiles', { guild, snapshot: previous?.generatedAt, entries: [...progress] });
+                log(`Saved ${progress.size} Warcraft Logs ranking results for retry.`);
+            }
+            throw error;
+        }
         console.warn('Warcraft Logs recap refresh failed. Retaining the last available recap.');
-        if (cached?.guild === Number(env.WARCRAFT_LOGS_GUILD_ID)) {
+        if (cached?.guild === guild) {
             if (cached.rosterHash === rosterHash) data.raidRecap = cached;
             else {
                 // Older or differently scoped awards cannot be recomputed from winners alone.
                 const { guild, reports, reportCount, pulls, kills, nemesis, closestWipe } = cached;
-                data.raidRecap = { guild, reports, reportCount, pulls, kills, nemesis, closestWipe,
-                    mostDeaths: [], firstDeaths: [] };
+                data.raidRecap = {
+                    guild, reports, reportCount, pulls, kills, nemesis, closestWipe,
+                    mostDeaths: [], firstDeaths: []
+                };
             }
         }
     }
     const snapshot = await publishForever(data, catalog, output);
-    log(`Saved guild snapshot: ${snapshot.players.length} players; guild roster ${snapshot.sources.blizzard.roster}; ${data.raidRecap?.pulls ?? 0} raid pulls.`);
+    log(`Saved guild snapshot: ${snapshot.players.length} players; guild roster ${snapshot.sources.blizzard.roster}; ` +
+        `${data.raidRecap?.pulls ?? 0} raid pulls; ${Object.keys(snapshot.logs).length} players with logs.`);
     return snapshot;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
     refreshForever().catch(error => {
         // Do not print arbitrary exceptions from filesystem, fetch, or remote JSON.
-        const reason = error instanceof BlizzardError || error instanceof BlizzardLimitError || error instanceof RefreshError
+        const reason = error instanceof BlizzardError || error instanceof BlizzardLimitError ||
+            error instanceof WarcraftLogsQuotaError || error instanceof RefreshError
             ? error.message : 'Check the configuration, saved data, and Blizzard response format.';
         console.error(`Forever refresh failed. ${reason} The previous snapshot was retained.`);
         process.exitCode = 1;

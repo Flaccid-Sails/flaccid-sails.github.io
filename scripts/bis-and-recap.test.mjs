@@ -126,8 +126,10 @@ test('equipped, archived and guide tooltips render each Drape of Recovery bonus 
     const stats = ['+8 Stamina', '+10 Spell Damage', '+31 Spell Healing', '+4 Mana Regeneration per 5 sec'];
     const healing = 'Equip: Increases healing done by up to 31 and damage done by up to 10 for all magical spells and effects.';
     const regeneration = 'Equip: Restores 4 mana per 5 sec.';
-    for (const item of [drape, { ...drape, stats }, { ...drape, stats: [...stats].sort(),
-        spells: [healing, 'Equip: Restores 4 mana per 5 sec.'] }]) {
+    for (const item of [drape, { ...drape, stats }, {
+        ...drape, stats: [...stats].sort(),
+        spells: [healing, 'Equip: Restores 4 mana per 5 sec.']
+    }]) {
         const tooltip = tooltipStats(item);
         assert.deepEqual(tooltip.base, ['+8 Stamina']);
         assert.deepEqual(tooltip.effects.toSorted(), [healing, regeneration].toSorted());
@@ -239,8 +241,10 @@ test('Blizzard proc values take precedence for both equipped and saved gear', ()
 });
 
 test('reported stats are styled and deduplicated without an item-specific correction', () => {
-    const item = { id: -1, stats: ['+45 Stamina', '+45 Stamina', '+19 Spell Power', '+3 Mana Regeneration per 5 sec'],
-        spells: ['Equip: +19 Spell Damage.', 'Equip: Restores 3 mana per 5 sec.'], bonusStats: [] };
+    const item = {
+        id: -1, stats: ['+45 Stamina', '+45 Stamina', '+19 Spell Power', '+3 Mana Regeneration per 5 sec'],
+        spells: ['Equip: +19 Spell Damage.', 'Equip: Restores 3 mana per 5 sec.'], bonusStats: []
+    };
     assert.deepEqual(tooltipStats(item), {
         base: ['+45 Stamina'], effects: ['Equip: Increases damage and healing done by magical spells and effects by up to 19.',
             'Equip: Restores 3 mana per 5 sec.'],
@@ -305,7 +309,6 @@ test('only the newest matching tier scores and Pre-Raid earns half the rank bonu
     const bonus = (id, slot) => points(id, slot) - points(-1, slot);
     const wrist = bisList('paladin-retribution').WRIST[0];
     assert.ok(Math.abs(bonus(226970, 'WRIST') / bonus(wrist.id, 'WRIST') - 0.5) < 1e-10);
-    // Lionheart Helm ranks second in T1 and first in Pre-Raid.
     assert.ok(Math.abs(bonus(12640, 'HEAD') / bonus(278488, 'HEAD') - 0.98) < 1e-10);
 });
 
@@ -348,7 +351,7 @@ test('the Forever Shockadin guide carries all of its published alternatives', ()
     assert.equal(list.TRINKET_1.length, 11);
     assert.deepEqual(list.HEAD[1], {
         id: 226976, name: 'Soulforge Greathelm', rank: 2, quality: 4, icon: 'icons/inv_helmet_08.webp',
-        source: 'Saving the Best for Last · Quest (Alliance)', delta: -1,
+        source: 'Saving the Best for Last, Quest (Alliance)', delta: -1,
     });
 });
 
@@ -391,7 +394,7 @@ test('gear history retains five outfits by priority with distinct item variants'
     assert.ok(gearArchive.items.some(item => item.enchant === 'Strength +8'));
     assert.equal(recordObservedGear(player, {
         equipment: [{ ...gear(74, 'RARE', 'Strength +8'), transmog: 'Different appearance', durability: '5 / 30' },
-            { ...gear(1), id: 2, slot: 'SHIRT' }],
+        { ...gear(1), id: 2, slot: 'SHIRT' }],
         gearArchive,
     }), gearArchive);
 });
@@ -421,48 +424,90 @@ test('raid ingestion discovers Normal raids and skips other difficulties while c
     });
     const responses = [
         Response.json({ access_token: 'fixture-token' }),
-        report({ reports: { data: [
-            { code: 'a', visibility: 'public', startTime: 123000, zone: null },
-            { code: 'a', visibility: 'public', startTime: 123000, zone: null },
-            { code: 'b', visibility: 'private', zone: { id: 3100 } },
-            { code: 'c', visibility: 'public', zone: { id: 3000 } },
-        ] } }),
-        report({ report: {
-            title: 'New raid', region: { compactName: 'EU' },
-            masterData: { actors: [{ id: 1, name: 'First', server: 'Normal' }, { id: 2, name: 'Second', server: 'Normal' },
-                { id: 9, name: 'Guest', server: 'Normal' }] },
-            fights: [
-                fight(1, 100, false, 1.2), fight(2, 200, false, 0.3), fight(3, 300, true, 0),
-                { ...fight(4, 400, false, 0.1), encounterID: 0 },
-                { ...fight(5, 500, false, 0.1), inProgress: true },
-                { ...fight(6, 600, true, 0), difficulty: 10 },
-                { ...fight(7, 700, true, 0), difficulty: 4 },
-            ],
-        } }),
+        report({
+            reports: {
+                data: [
+                    { code: 'a', visibility: 'public', startTime: 123000, zone: null },
+                    { code: 'a', visibility: 'public', startTime: 123000, zone: null },
+                    { code: 'b', visibility: 'private', zone: { id: 3100 } },
+                    { code: 'c', visibility: 'public', zone: { id: 3000 } },
+                ]
+            }
+        }),
+        report({
+            report: {
+                title: 'New raid', region: { compactName: 'EU' },
+                masterData: {
+                    actors: [{ id: 1, name: 'First', server: 'Normal' }, { id: 2, name: 'Second', server: 'Normal' },
+                    { id: 9, name: 'Guest', server: 'Normal' }]
+                },
+                fights: [
+                    fight(1, 100, false, 1.2), fight(2, 200, false, 0.3), fight(3, 300, true, 0),
+                    { ...fight(4, 400, false, 0.1), encounterID: 0 },
+                    { ...fight(5, 500, false, 0.1), inProgress: true },
+                    { ...fight(6, 600, true, 0), difficulty: 10 },
+                    { ...fight(7, 700, true, 0), difficulty: 4 },
+                ],
+            }
+        }),
         deaths([event(9, 100), event(1, 101), event(1, 101), event(2, 109),
-            { type: 'interrupt', timestamp: 110, sourceID: 2, targetID: 9 },
-            { type: 'interrupt', timestamp: 111, sourceID: 9, targetID: 1 }], 200),
+        { type: 'interrupt', timestamp: 110, sourceID: 2, targetID: 9 },
+        { type: 'interrupt', timestamp: 111, sourceID: 9, targetID: 1 }], 200),
         deaths([event(1, 208), event(1, 210), event(1, 410),
-            { type: 'dispell', timestamp: 212, sourceID: 2, targetID: 1 },
-            { type: 'dispel', timestamp: 213, sourceID: 2, targetID: 1 },
-            { type: 'resurrect', timestamp: 209, sourceID: 2, targetID: 1 },
-            { type: 'resurrect', timestamp: 214, sourceID: 1, targetID: 1 },
-            { type: 'resurrect', timestamp: 215, sourceID: 2, targetID: 9 },
-            { type: 'resurrect', timestamp: 216, sourceID: 9, targetID: 1 }]),
-        report({ report: {
-            damage: { data: [{ fightID: 3, roles: { tanks: { characters: [
-                { name: 'First', server: { name: 'Normal', region: 'EU' }, rankPercent: 0 },
-            ] } } }] },
-            healing: { data: [{ fightID: 3, roles: { healers: { characters: [
-                { name: 'Second', server: { name: 'Normal', region: 'EU' }, rankPercent: 87 },
-            ] } } }] },
-            historicalDamage: { data: [{ fightID: 3, roles: { tanks: { characters: [
-                { name: 'First', server: { name: 'Normal', region: 'EU' }, rankPercent: 6 },
-            ] } } }] },
-            historicalHealing: { data: [{ fightID: 3, roles: { healers: { characters: [
-                { name: 'Second', server: { name: 'Normal', region: 'EU' }, rankPercent: 82 },
-            ] } } }] },
-        } }),
+        { type: 'dispell', timestamp: 212, sourceID: 2, targetID: 1 },
+        { type: 'dispel', timestamp: 213, sourceID: 2, targetID: 1 },
+        { type: 'resurrect', timestamp: 209, sourceID: 2, targetID: 1 },
+        { type: 'resurrect', timestamp: 214, sourceID: 1, targetID: 1 },
+        { type: 'resurrect', timestamp: 215, sourceID: 2, targetID: 9 },
+        { type: 'resurrect', timestamp: 216, sourceID: 9, targetID: 1 }]),
+        report({
+            report: {
+                damage: {
+                    data: [{
+                        fightID: 3, roles: {
+                            tanks: {
+                                characters: [
+                                    { name: 'First', server: { name: 'Normal', region: 'EU' }, rankPercent: 0 },
+                                ]
+                            }
+                        }
+                    }]
+                },
+                healing: {
+                    data: [{
+                        fightID: 3, roles: {
+                            healers: {
+                                characters: [
+                                    { name: 'Second', server: { name: 'Normal', region: 'EU' }, rankPercent: 87 },
+                                ]
+                            }
+                        }
+                    }]
+                },
+                historicalDamage: {
+                    data: [{
+                        fightID: 3, roles: {
+                            tanks: {
+                                characters: [
+                                    { name: 'First', server: { name: 'Normal', region: 'EU' }, rankPercent: 6 },
+                                ]
+                            }
+                        }
+                    }]
+                },
+                historicalHealing: {
+                    data: [{
+                        fightID: 3, roles: {
+                            healers: {
+                                characters: [
+                                    { name: 'Second', server: { name: 'Normal', region: 'EU' }, rankPercent: 82 },
+                                ]
+                            }
+                        }
+                    }]
+                },
+            }
+        }),
         report({ report: { fights: [{ ...fight(1, 100, true, 0), difficulty: 10 }] } }),
     ];
     const result = await collectRaidRecap({
@@ -483,13 +528,19 @@ test('raid ingestion discovers Normal raids and skips other difficulties while c
     assert.equal(responses.length, 0);
     const { details, reports, ...highlights } = result;
     assert.deepEqual(reports, [
-        { code: 'a', title: 'New raid', startTime: 123000, endTime: 123350, zoneId: 0, zoneName: undefined,
-            pulls: 3, kills: 1, bosses: [{ id: 45, name: 'New raid boss', difficulty: 3, dps: [],
+        {
+            code: 'a', title: 'New raid', startTime: 123000, endTime: 123350, zoneId: 0, zoneName: undefined,
+            pulls: 3, kills: 1, bosses: [{
+                id: 45, name: 'New raid boss', difficulty: 3, dps: [],
                 tanks: [{ name: 'First', realm: 'Normal', region: 'EU', log: 0 }],
-                healers: [{ name: 'Second', realm: 'Normal', region: 'EU', log: 87 }] }],
-            historicalBosses: [{ id: 45, name: 'New raid boss', difficulty: 3, dps: [],
+                healers: [{ name: 'Second', realm: 'Normal', region: 'EU', log: 87 }]
+            }],
+            historicalBosses: [{
+                id: 45, name: 'New raid boss', difficulty: 3, dps: [],
                 tanks: [{ name: 'First', realm: 'Normal', region: 'EU', log: 6 }],
-                healers: [{ name: 'Second', realm: 'Normal', region: 'EU', log: 82 }] }] },
+                healers: [{ name: 'Second', realm: 'Normal', region: 'EU', log: 82 }]
+            }]
+        },
     ]);
     assert.deepEqual(highlights, {
         guild: 99, reportCount: 1, pulls: 3, kills: 1,
@@ -518,11 +569,19 @@ test('configured raid zone IDs restrict which public reports are fetched', async
     }, async (url, init) => {
         if (url.endsWith('oauth/token')) return Response.json({ access_token: 'fixture-token' });
         const { query, variables } = JSON.parse(init.body);
-        if (query.includes('query RaidReports')) return Response.json({ data: { reportData: { reports: { data: [
-            { code: 'included', visibility: 'public', zone: { id: 3003 } },
-            { code: 'excluded', visibility: 'public', zone: { id: 3001 } },
-            { code: 'unknown', visibility: 'public', zone: null },
-        ] } } } });
+        if (query.includes('query RaidReports')) return Response.json({
+            data: {
+                reportData: {
+                    reports: {
+                        data: [
+                            { code: 'included', visibility: 'public', zone: { id: 3003 } },
+                            { code: 'excluded', visibility: 'public', zone: { id: 3001 } },
+                            { code: 'unknown', visibility: 'public', zone: null },
+                        ]
+                    }
+                }
+            }
+        });
         assert.match(query, /query RaidFights/);
         assert.equal(variables.code, 'included');
         return Response.json({ data: { reportData: { report: { fights: [] } } } });

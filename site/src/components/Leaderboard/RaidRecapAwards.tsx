@@ -27,7 +27,7 @@ export function Award({ icon, label, name, tiedNames, children }: AwardProps) {
             <p>{children}</p>
             {tiedNames && <details className='raid-recap-tie'>
                 <summary>{tiedNames.length} tied</summary>
-                <p>{tiedNames.join(' · ')}</p>
+                <p>{tiedNames.join(', ')}</p>
             </details>}
         </div>
     </li>;
@@ -40,7 +40,7 @@ export const pullUrl = (pull: RaidPullReference) =>
     `https://forever.warcraftlogs.com/reports/${encodeURIComponent(pull.reportCode)}#fight=${pull.fightId}`;
 export function awardLeaders(entries: RaidRecapLeader[]) {
     const names = entries.map(leader => leader.name);
-    if (names.length <= 2) return { name: names.join(' · ') || undefined };
+    if (names.length <= 2) return { name: names.join(', ') || undefined };
     return { name: names[0], tiedNames: names };
 }
 
@@ -127,7 +127,7 @@ export function RaidRecapAwards({ details, demo }: { details: RaidRecapDetails; 
                 <summary>{group.name}<span>{awards.length}</span></summary>
                 <ul className='raid-recap-awards' aria-label={group.name}>
                     {awards.map(award => <Award key={award.label} {...award}>
-                        {award.detail}{award.link && !demo && <>{' · '}<a href={award.link} target='_blank' rel='noreferrer'>
+                        {award.detail}{award.link && !demo && <>{' '}<a href={award.link} target='_blank' rel='noreferrer'>
                             View log<ReportLinkIcon />
                         </a></>}
                     </Award>)}

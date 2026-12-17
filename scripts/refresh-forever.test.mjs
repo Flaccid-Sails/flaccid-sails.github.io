@@ -14,14 +14,20 @@ const environment = {
     BLIZZARD_REGION: 'eu', BLIZZARD_RULESET: 'pve', BLIZZARD_GUILD_ID: '42',
     BLIZZARD_GUILD_SLUG: 'test-guild', BLIZZARD_GUILD_NAME: 'Test Guild',
 };
-const member = { character: { id: 11, name: 'First', surname: 'Last', level: 10,
-    playable_class: { id: 2 }, access_token: 'synthetic-remote-token' }, rank: 3 };
-const clientFactory = () => ({ async get(path) {
-    if (path === '/data/wow/guild/test-guild') return { id: 42, name: 'Test Guild' };
-    if (path === '/data/wow/guild/test-guild/roster') return { guild: { id: 42 }, members: [member] };
-    if (path === '/profile/wow/character/first-last') return { id: 11, guild: { id: 42 }, last_login_timestamp: 1234567890000 };
-    throw new Error('Unexpected fixture request');
-} });
+const member = {
+    character: {
+        id: 11, name: 'First', surname: 'Last', level: 10,
+        playable_class: { id: 2 }, access_token: 'synthetic-remote-token'
+    }, rank: 3
+};
+const clientFactory = () => ({
+    async get(path) {
+        if (path === '/data/wow/guild/test-guild') return { id: 42, name: 'Test Guild' };
+        if (path === '/data/wow/guild/test-guild/roster') return { guild: { id: 42 }, members: [member] };
+        if (path === '/profile/wow/character/first-last') return { id: 11, guild: { id: 42 }, last_login_timestamp: 1234567890000 };
+        throw new Error('Unexpected fixture request');
+    }
+});
 
 async function fixture(t) {
     const directory = await mkdtemp(join(tmpdir(), 'forever-ci-'));
@@ -38,14 +44,16 @@ async function fixture(t) {
 
 test('CI collects from injected credentials without an env file and persists only public data', async t => {
     const directory = await fixture(t);
-    const snapshot = await refreshForever({ args, environment, directory, clientFactory: options => {
-        assert.equal(options.clientId, environment.BLIZZARD_CLIENT_ID);
-        assert.equal(options.clientSecret, environment.BLIZZARD_CLIENT_SECRET);
-        assert.equal(options.intervalMs, 750);
-        assert.equal(options.maxRequests, 1000);
-        assert.equal(options.maxRetries, 2);
-        return clientFactory();
-    } });
+    const snapshot = await refreshForever({
+        args, environment, directory, clientFactory: options => {
+            assert.equal(options.clientId, environment.BLIZZARD_CLIENT_ID);
+            assert.equal(options.clientSecret, environment.BLIZZARD_CLIENT_SECRET);
+            assert.equal(options.intervalMs, 750);
+            assert.equal(options.maxRequests, 1000);
+            assert.equal(options.maxRetries, 2);
+            return clientFactory();
+        }
+    });
     assert.equal(snapshot.sources.blizzard.roster, 'available');
     assert.equal(snapshot.sources.warcraftLogs.status, 'unavailable');
     assert.equal(snapshot.players[0].name, 'First Last');
@@ -75,16 +83,20 @@ test('separate refreshes preserve each character’s best gear through swaps, re
     const run = async (elapsed = day) => {
         now += elapsed;
         t.mock.timers.setTime(now);
-        const snapshot = await refreshForever({ args, environment, directory, clientFactory: () => ({ async get(url) {
-            if (url.endsWith('/roster')) return { guild: character.guild, members: [{ character, rank: 1 }] };
-            if (url.endsWith('/equipment')) return { equipped_items: gear };
-            if (url.endsWith('/statistics')) return { health: 100 };
-            if (url === '/profile/wow/character/ai-' + character.surname.toLowerCase()) {
-                detailRequests++;
-                return { ...character, ...reported };
-            }
-            throw new BlizzardError(404);
-        } }) });
+        const snapshot = await refreshForever({
+            args, environment, directory, clientFactory: () => ({
+                async get(url) {
+                    if (url.endsWith('/roster')) return { guild: character.guild, members: [{ character, rank: 1 }] };
+                    if (url.endsWith('/equipment')) return { equipped_items: gear };
+                    if (url.endsWith('/statistics')) return { health: 100 };
+                    if (url === '/profile/wow/character/ai-' + character.surname.toLowerCase()) {
+                        detailRequests++;
+                        return { ...character, ...reported };
+                    }
+                    throw new BlizzardError(404);
+                }
+            })
+        });
         const index = JSON.parse(await readFile(join(output, snapshot.characterIndexFile)));
         const profile = JSON.parse(await readFile(join(output, index['PvE/Ai ' + character.surname])));
         const archive = JSON.parse(await readFile(join(output, profile.gearArchiveFile)));
@@ -167,13 +179,17 @@ test('separate refreshes share one week of Wowhead results across characters, in
         t.mock.timers.setTime(time);
         character = { id, name: 'Sailor' + id, level: 60, guild: { id: 42 } };
         const path = '/profile/wow/character/sailor' + id;
-        const snapshot = await refreshForever({ args, environment, directory, clientFactory: () => ({ async get(url) {
-            if (url.endsWith('/roster')) return { guild: character.guild, members: [{ character, rank: 1 }] };
-            if (url === path) return character;
-            if (url === path + '/equipment') return { equipped_items: gear };
-            if (url === path + '/statistics') return { health: 100 };
-            throw new BlizzardError(404);
-        } }) });
+        const snapshot = await refreshForever({
+            args, environment, directory, clientFactory: () => ({
+                async get(url) {
+                    if (url.endsWith('/roster')) return { guild: character.guild, members: [{ character, rank: 1 }] };
+                    if (url === path) return character;
+                    if (url === path + '/equipment') return { equipped_items: gear };
+                    if (url === path + '/statistics') return { health: 100 };
+                    throw new BlizzardError(404);
+                }
+            })
+        });
         return snapshot.players[0].estimatedEquippedItemLevel;
     };
     assert.equal(await refresh(start, 11), 53);
@@ -192,7 +208,8 @@ test('consent is checked before injected credentials can be read', async () => {
 test('missing CI credentials never fall back to a local credential file', async t => {
     const directory = await fixture(t);
     await writeFile(join(directory, '.env.local'), Object.entries(environment).map(([key, value]) => `${key}=${value}`).join('\n'));
-    await assert.rejects(refreshForever({ args, directory,
+    await assert.rejects(refreshForever({
+        args, directory,
         environment: { ...environment, BLIZZARD_CLIENT_SECRET: '' },
         clientFactory() { throw new Error('Client must not be created'); },
     }), /credentials are required from the selected source/);
@@ -202,8 +219,10 @@ test('local collection uses its selected env file without reading injected crede
     const directory = await fixture(t);
     await writeFile(join(directory, '.env.local'), Object.entries(environment).map(([key, value]) => `${key}=${value}`).join('\n'));
     const unreadable = new Proxy({}, { get() { throw new Error('Unselected credential source was read'); } });
-    const snapshot = await refreshForever({ args: ['--allow-authenticated-blizzard'], directory,
-        environment: unreadable, clientFactory });
+    const snapshot = await refreshForever({
+        args: ['--allow-authenticated-blizzard'], directory,
+        environment: unreadable, clientFactory
+    });
     assert.equal(snapshot.players.length, 1);
 });
 
@@ -214,7 +233,8 @@ test('deployment requires a fresh roster and never replaces the saved snapshot o
             const path = join(directory, 'site/public/data/snapshot.json');
             if (priorSnapshot) await refreshForever({ args, environment, directory, clientFactory });
             const before = priorSnapshot ? await readFile(path, 'utf8') : undefined;
-            await assert.rejects(refreshForever({ args, environment, directory,
+            await assert.rejects(refreshForever({
+                args, environment, directory,
                 clientFactory: () => ({ async get() { throw new BlizzardError(404); } }),
             }), /fresh guild roster is required/);
             if (priorSnapshot) assert.equal(await readFile(path, 'utf8'), before);
@@ -226,11 +246,15 @@ test('deployment requires a fresh roster and never replaces the saved snapshot o
 test('refresh logs progress and request counts without logging credentials or remote bodies', async t => {
     const directory = await fixture(t);
     const logs = [];
-    await refreshForever({ args, environment, directory, onProgress: message => logs.push(message),
-        clientFactory: options => createBlizzardClient({ ...options, sleep: async () => {}, fetchImpl: async url => {
-            if (new URL(url).pathname === '/token') return Response.json({ access_token: 'fixture-private-token' });
-            return Response.json(await clientFactory().get(new URL(url).pathname));
-        } }) });
+    await refreshForever({
+        args, environment, directory, onProgress: message => logs.push(message),
+        clientFactory: options => createBlizzardClient({
+            ...options, sleep: async () => { }, fetchImpl: async url => {
+                if (new URL(url).pathname === '/token') return Response.json({ access_token: 'fixture-private-token' });
+                return Response.json(await clientFactory().get(new URL(url).pathname));
+            }
+        })
+    });
     const output = logs.join('\n');
     assert.match(output, /Blizzard roster available: 1 players; 1 character profiles queued/);
     assert.match(output, /Blizzard usage: 4 requests \(0 retries\); 0 item cache hits/);
@@ -258,10 +282,13 @@ test('the CLI reports a rejected token request safely and keeps the published sn
 
 test('a fresh empty guild roster is a valid deployment', async t => {
     const directory = await fixture(t);
-    const snapshot = await refreshForever({ args, environment, directory,
-        clientFactory: () => ({ async get(path) {
-            return path.endsWith('/roster') ? { guild: { id: 42 }, members: [] } : { id: 42, name: 'Test Guild' };
-        } }),
+    const snapshot = await refreshForever({
+        args, environment, directory,
+        clientFactory: () => ({
+            async get(path) {
+                return path.endsWith('/roster') ? { guild: { id: 42 }, members: [] } : { id: 42, name: 'Test Guild' };
+            }
+        }),
     });
     assert.equal(snapshot.sources.blizzard.roster, 'available');
     assert.deepEqual(snapshot.players, []);
@@ -275,11 +302,17 @@ test('a failed Warcraft Logs refresh retains reports without publishing awards f
     const raidRecapFile = 'indexes/' + 'a'.repeat(64) + '.json';
     const reports = [{ code: 'raid', title: 'Mixed raid' }];
     for (const rosterHash of [undefined, 'different-roster']) {
-        await writeFile(join(output, raidRecapFile), JSON.stringify({ guild: 99, rosterHash, reports,
-            reportCount: 1, pulls: 2, kills: 1, nemesis: [], mostDeaths: [{ name: 'Guest', count: 10 }] }));
+        await writeFile(join(output, raidRecapFile), JSON.stringify({
+            guild: 99, rosterHash, reports,
+            reportCount: 1, pulls: 2, kills: 1, nemesis: [], mostDeaths: [{ name: 'Guest', count: 10 }]
+        }));
         await writeFile(join(output, 'snapshot.json'), JSON.stringify({ ...previous, raidRecapFile }));
-        const snapshot = await refreshForever({ ...config, environment: { ...environment, WARCRAFT_LOGS_GUILD_ID: '99',
-            WARCRAFT_LOGS_CLIENT_ID: 'fixture', WARCRAFT_LOGS_CLIENT_SECRET: 'fixture', WARCRAFT_LOGS_ZONE_IDS: 'invalid' } });
+        const snapshot = await refreshForever({
+            ...config, environment: {
+                ...environment, WARCRAFT_LOGS_GUILD_ID: '99',
+                WARCRAFT_LOGS_CLIENT_ID: 'fixture', WARCRAFT_LOGS_CLIENT_SECRET: 'fixture', WARCRAFT_LOGS_ZONE_IDS: 'invalid'
+            }
+        });
         const cached = JSON.parse(await readFile(join(output, snapshot.raidRecapFile), 'utf8'));
         assert.deepEqual(cached.reports, reports);
         assert.equal(cached.pulls, 2);

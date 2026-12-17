@@ -17,28 +17,28 @@
 export const ATLAS = 256;
 
 export const REGIONS = {
-  arm_u:   [0, 0, 128, 64],
-  arm_l:   [0, 64, 128, 64],
-  hand:    [0, 128, 128, 32],
-  face_u:  [0, 160, 128, 32],
-  face_l:  [0, 192, 128, 64],
-  torso_u: [128, 0, 128, 64],
-  torso_l: [128, 64, 128, 32],
-  leg_u:   [128, 96, 128, 64],
-  leg_l:   [128, 160, 128, 64],
-  foot:    [128, 224, 128, 32],
+    arm_u: [0, 0, 128, 64],
+    arm_l: [0, 64, 128, 64],
+    hand: [0, 128, 128, 32],
+    face_u: [0, 160, 128, 32],
+    face_l: [0, 192, 128, 64],
+    torso_u: [128, 0, 128, 64],
+    torso_l: [128, 64, 128, 32],
+    leg_u: [128, 96, 128, 64],
+    leg_l: [128, 160, 128, 64],
+    foot: [128, 224, 128, 32],
 };
 
 // CharSections rows carry up to 3 textures; which region each lands in depends on the
 // section. Skin is the whole atlas (it IS the base), the rest are overlays.
 export const SECTION_REGIONS = {
-  face: ["face_l", "face_u"],       // FaceLower is 128x64, FaceUpper 128x32
-  facial: ["face_l", "face_u"],     // beard/moustache paint over the same rectangles
-  underwear: ["leg_u", "torso_u"],  // NakedPelvis then NakedTorso
-  // A hairstyle carries three textures and only two of them are painted here:
-  // [0] is the hair MESH texture (a separate texture slot on the model), while
-  // [1]/[2] are the scalp, which blends the hairline into the face.
-  hair: [null, "face_l", "face_u"],
+    face: ["face_l", "face_u"],       // FaceLower is 128x64, FaceUpper 128x32
+    facial: ["face_l", "face_u"],     // beard/moustache paint over the same rectangles
+    underwear: ["leg_u", "torso_u"],  // NakedPelvis then NakedTorso
+    // A hairstyle carries three textures and only two of them are painted here:
+    // [0] is the hair MESH texture (a separate texture slot on the model), while
+    // [1]/[2] are the scalp, which blends the hairline into the face.
+    hair: [null, "face_l", "face_u"],
 };
 
 // fetch, not `new Image()`. A layer legitimately ASKS for a name that may not exist --
@@ -48,13 +48,13 @@ export const SECTION_REGIONS = {
 // fetch that 404s is an ordinary response and logs nothing. ImageBitmap draws onto a
 // canvas exactly as an Image does.
 async function loadImage(url) {
-  try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(20_000) });
-    if (!res.ok) return null;            // a missing layer is a gap, never a thrown page
-    return await createImageBitmap(await res.blob());
-  } catch {
-    return null;                         // offline, blocked, or an undecodable body
-  }
+    try {
+        const res = await fetch(url, { signal: AbortSignal.timeout(20_000) });
+        if (!res.ok) return null;            // a missing layer is a gap, never a thrown page
+        return await createImageBitmap(await res.blob());
+    } catch {
+        return null;                         // offline, blocked, or an undecodable body
+    }
 }
 
 /**
@@ -65,32 +65,32 @@ async function loadImage(url) {
  * Returns a canvas, or null when even the base could not be loaded.
  */
 export async function compositeBody({ base, layers = [] }) {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = ATLAS;
-  const ctx = canvas.getContext("2d");
-  const baseImg = base ? await loadImage(base) : null;
-  if (!baseImg) throw new Error("Character skin unavailable");
-  ctx.drawImage(baseImg, 0, 0, ATLAS, ATLAS);
-  baseImg.close();
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = ATLAS;
+    const ctx = canvas.getContext("2d");
+    const baseImg = base ? await loadImage(base) : null;
+    if (!baseImg) throw new Error("Character skin unavailable");
+    ctx.drawImage(baseImg, 0, 0, ATLAS, ATLAS);
+    baseImg.close();
 
-  // Loaded in parallel, drawn in order: the sequence is what makes layering correct, and
-  // awaiting them one at a time would serialise ~10 requests for no reason. A layer may
-  // list SEVERAL candidate urls -- armor ships either a male+female pair or one unisex
-  // file, never both -- and the first that loads wins.
-  const imgs = await Promise.all(layers.map(async (l) => {
-    for (const url of (l.urls || [l.url])) {
-      const img = await loadImage(url);
-      if (img) return img;
-    }
-    return null;
-  }));
-  imgs.forEach((img, i) => {
-    if (!img) return;
-    const r = REGIONS[layers[i].region];
-    if (!r) return;
-    ctx.drawImage(img, r[0], r[1], r[2], r[3]);
-  });
-  imgs.forEach(img => img?.close());
-  if (imgs.some(img => !img)) throw new Error("Character texture unavailable");
-  return canvas;
+    // Loaded in parallel, drawn in order: the sequence is what makes layering correct, and
+    // awaiting them one at a time would serialise ~10 requests for no reason. A layer may
+    // list SEVERAL candidate urls -- armor ships either a male+female pair or one unisex
+    // file, never both -- and the first that loads wins.
+    const imgs = await Promise.all(layers.map(async (l) => {
+        for (const url of (l.urls || [l.url])) {
+            const img = await loadImage(url);
+            if (img) return img;
+        }
+        return null;
+    }));
+    imgs.forEach((img, i) => {
+        if (!img) return;
+        const r = REGIONS[layers[i].region];
+        if (!r) return;
+        ctx.drawImage(img, r[0], r[1], r[2], r[3]);
+    });
+    imgs.forEach(img => img?.close());
+    if (imgs.some(img => !img)) throw new Error("Character texture unavailable");
+    return canvas;
 }

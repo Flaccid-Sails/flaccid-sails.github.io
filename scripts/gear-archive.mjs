@@ -70,9 +70,9 @@ function selectOutfits(outfits, items, evaluate) {
     const overall = [scoreLeaders.toSorted(byScore)[0], levelLeaders.toSorted(byLevel)[0]];
     const knownFirst = (a, b) => Number(a.spec === null) - Number(b.spec === null);
     const priority = [...overall,
-        ...scoreLeaders.sort((a, b) => knownFirst(a, b) || byScore(a, b)),
-        ...levelLeaders.sort((a, b) => knownFirst(a, b) || byLevel(a, b)),
-        ...alternatives.sort((a, b) => b.strongest - a.strongest || b.combined - a.combined || b.index - a.index),
+    ...scoreLeaders.sort((a, b) => knownFirst(a, b) || byScore(a, b)),
+    ...levelLeaders.sort((a, b) => knownFirst(a, b) || byLevel(a, b)),
+    ...alternatives.sort((a, b) => b.strongest - a.strongest || b.combined - a.combined || b.index - a.index),
     ];
     const keep = new Set([...new Set(priority.map(outfit => outfit.index))].slice(0, outfitLimit));
     const refs = new Map();

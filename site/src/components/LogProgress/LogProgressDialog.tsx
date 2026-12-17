@@ -44,7 +44,10 @@ function ProgressChart({ series, selected, onSelect }: {
     const entry = series[selected];
 
     return <section className='legacy-tree-panel log-progress-chart'>
-        <header className='wow-chart-heading'><h2>Parse history</h2><span>Historical percentile · 0–100</span></header>
+        <header className='wow-chart-heading'>
+            <h2>Parse history</h2>
+            <span>{entry.cachedToday ? 'Cached report percentile' : 'Historical percentile'} (0 to 100)</span>
+        </header>
         <div className='log-progress-plot' ref={container}>
             <svg viewBox={`0 0 ${width} 202`} role='group' aria-label='Parse percentile over time. Select a point to inspect a report.'>
                 {[0, 25, 50, 75, 100].map(tick => {
@@ -68,7 +71,7 @@ function ProgressChart({ series, selected, onSelect }: {
                     onClick={() => onSelect(index)} onKeyDown={event => {
                         if (event.key === 'Enter' || event.key === ' ') { onSelect(index); event.preventDefault(); }
                     }}>
-                    <title>{`${date(series[index].endTime)} · ${transformParse(series[index].log)} · ${series[index].reportTitle}`}</title>
+                    <title>{`${date(series[index].endTime)}, ${transformParse(series[index].log)}, ${series[index].reportTitle}`}</title>
                 </circle>)}
                 <text x={left} y='196' className='log-progress-axis'>{shortDate(first.endTime)}</text>
                 {duration > 0 && <text x={right} y='196' textAnchor='end' className='log-progress-axis'>{shortDate(latest.endTime)}</text>}
@@ -118,7 +121,7 @@ function ProgressSeries({ series, player, query, matchingReportCodes }: {
         <ProgressChart series={series} selected={selected} onSelect={setSelected} />
         <section className='wow-chart-panel log-progress-reports' aria-label='Report history'>
             <header className='wow-chart-heading'><h2>Raid nights</h2>
-                <span>{query.trim() ? `${reports.length} of ${series.length} reports` : `${series.length} reports · oldest first`}</span>
+                <span>{query.trim() && `${reports.length} of `}{series.length} {series.length === 1 ? 'report' : 'reports'}</span>
             </header>
             <div className='wow-chart-rows'>
                 {reports.map(({ entry, index }) => {
@@ -140,8 +143,6 @@ function ProgressSeries({ series, player, query, matchingReportCodes }: {
                 {!reports.length && <p role='status' className='wow-chart-empty'>No raid nights match this search for the selected role and difficulty.</p>}
             </div>
         </section>
-        <p className='log-progress-explanation'>Best parse per report, for the same role and difficulty. Changes in percentile points (pp).</p>
-        {series.length === 1 && <p role='status' className='log-progress-explanation'>A second report is needed to show improvement over time.</p>}
     </>;
 }
 
@@ -179,7 +180,7 @@ function ProgressHistory({ history, zones, player, query, onBossChanged }: {
         ? selectLogSeries(matchingHistory, { ...boss, role, difficulty }).map(entry => entry.reportCode) : []);
 
     if (!history.length) return <p role='status' className='log-progress-status'>No recorded boss parses for this player yet.</p>;
-    if (!bosses.length) return <p role='status' className='log-progress-status'>No bosses or raid nights match “{query.trim()}”.</p>;
+    if (!bosses.length) return <p role='status' className='log-progress-status'>No bosses or raid nights match {query.trim()}.</p>;
 
     return <div className='log-progress-layout'>
         <nav className='log-progress-bosses' aria-label='Choose a boss'>

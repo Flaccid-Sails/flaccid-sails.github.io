@@ -9,4 +9,5 @@ export interface PlayerLogEntry {
     difficulty: number;
     role: LogRole;
     log: number;
+    cachedToday?: boolean;
 }

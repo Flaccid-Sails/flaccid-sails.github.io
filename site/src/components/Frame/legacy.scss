@@ -29,7 +29,9 @@
         pointer-events: none;
     }
 
-    &:hover { filter: brightness(1.12); }
+    &:hover {
+        filter: brightness(1.12);
+    }
 }
 
 .legacy-category-button {

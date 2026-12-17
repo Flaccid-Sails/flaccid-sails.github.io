@@ -78,7 +78,9 @@
     list-style: none;
 }
 
-.gear-picker summary::-webkit-details-marker { display: none; }
+.gear-picker summary::-webkit-details-marker {
+    display: none;
+}
 
 .gear-picker summary span {
     overflow: hidden;
@@ -158,7 +160,9 @@
     background: url("/assets/gear-guide/divider.webp") bottom center / 100% 7px no-repeat;
 }
 
-.gear-guide-current[href] { cursor: var(--wow-cursor), pointer; }
+.gear-guide-current[href] {
+    cursor: var(--wow-cursor), pointer;
+}
 
 .gear-guide-current-label {
     display: block;
@@ -190,7 +194,9 @@
     color: #d3b991;
     font-size: 12px;
 
-    .gear-picker { width: 180px; }
+    .gear-picker {
+        width: 180px;
+    }
 }
 
 .gear-guide-option {
@@ -260,10 +266,21 @@
     line-height: 1.2;
 }
 
-.gear-guide .gear-guide-epic { color: #d9a8ff; }
-.gear-guide .gear-guide-rare { color: #8ebeff; }
-.gear-guide .gear-guide-uncommon { color: #a7e578; }
-.gear-guide .gear-guide-legendary { color: #ffb56b; }
+.gear-guide .gear-guide-epic {
+    color: #d9a8ff;
+}
+
+.gear-guide .gear-guide-rare {
+    color: #8ebeff;
+}
+
+.gear-guide .gear-guide-uncommon {
+    color: #a7e578;
+}
+
+.gear-guide .gear-guide-legendary {
+    color: #ffb56b;
+}
 
 .gear-guide-attribution {
     display: inline-block;

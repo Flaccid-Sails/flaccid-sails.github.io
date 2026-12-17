@@ -8,7 +8,6 @@ const missingItemCacheTtl = dayMs;
 
 export function itemIcon(data) {
     const icon = Array.isArray(data?.assets) && data.assets.find(asset => asset?.key === 'icon')?.value;
-    // Cache only public image URLs, never response bodies or query strings.
     if (typeof icon === 'string' && /^https:\/\/(?:[\w.-]+\.blizzard\.com|render\.worldofwarcraft\.com)\/[\w./-]+$/i.test(icon))
         return icon;
 }
@@ -35,11 +34,10 @@ export class BlizzardError extends Error {
     get transient() { return [0, 408, 500, 502, 503, 504].includes(this.status); }
 }
 
-export class BlizzardLimitError extends Error {}
+export class BlizzardLimitError extends Error { }
 
 function retryAfterTime(header, now) {
     const until = /^\d+$/.test(header) ? now + Number(header) * 1000 : Date.parse(header);
-    // Without a usable Retry-After, leave a full hour for an hourly quota to reset.
     return Number.isSafeInteger(until) && until <= 8.64e15 ? Math.max(now, until) : now + hourMs;
 }
 
@@ -54,11 +52,9 @@ function apiOperation(url) {
     return url.pathname.endsWith('/roster') ? 'guild roster' : 'guild summary';
 }
 
-// Tokens remain inside this closure. Never include remote bodies or transport errors
-// in diagnostics: either can contain authentication material.
 export function createBlizzardClient({ clientId, clientSecret, region, fetchImpl = fetch,
     intervalMs = 500, maxRetries = 3, maxRequests = 1000, sleep = pause, now = Date.now,
-    cache = new Map(), onProgress = () => {} }) {
+    cache = new Map(), onProgress = () => { } }) {
     if (!['eu', 'us', 'tw', 'kr'].includes(region)) throw new Error('Invalid Blizzard region.');
     if (!clientId || !clientSecret) throw new Error('Blizzard client credentials are required.');
     if (!Number.isSafeInteger(maxRequests) || maxRequests < 1) throw new Error('Invalid Blizzard request budget.');

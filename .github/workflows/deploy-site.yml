@@ -54,8 +54,8 @@ jobs:
           path: |
             site/src/data/bis.json
             site/src/data/item-tooltips.json
-          key: forever-bis-v1-${{ steps.bis-day.outputs.date }}
-          restore-keys: forever-bis-v1-
+          key: forever-bis-v2-${{ steps.bis-day.outputs.date }}
+          restore-keys: forever-bis-v2-
       - name: Refresh WoW Forever BiS lists from wowtbc.gg
         id: refresh-bis
         if: github.event_name == 'schedule' && steps.bis-cache.outputs.cache-hit != 'true'
@@ -94,6 +94,13 @@ jobs:
           path: .cache/blizzard-forever
           key: forever-eu-80523-blizzard-v1-
           restore-keys: forever-eu-80523-blizzard-v1-
+      - name: Resume unfinished Warcraft Logs profile lookups
+        id: logs-cache
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: .cache/warcraft-logs-forever
+          key: forever-logs-profiles-v1-
+          restore-keys: forever-logs-profiles-v1-
       - name: Refresh the live Forever guild
         id: refresh-guild
         run: npm run data:live -- --allow-authenticated-blizzard --from-env --require-roster
@@ -109,6 +116,15 @@ jobs:
           WARCRAFT_LOGS_CLIENT_SECRET: ${{ secrets.WARCRAFT_LOGS_CLIENT_SECRET }}
           WARCRAFT_LOGS_GUILD_ID: 834136
           WARCRAFT_LOGS_ZONE_IDS: ${{ vars.WARCRAFT_LOGS_ZONE_IDS }}
+      - name: Save Warcraft Logs profile lookups for retry
+        if: >-
+          failure() && steps.refresh-guild.outcome == 'failure' &&
+          hashFiles('.cache/warcraft-logs-forever/profiles.json') != '' &&
+          steps.logs-cache.outputs.cache-matched-key != format('forever-logs-profiles-v1-{0}', hashFiles('.cache/warcraft-logs-forever/profiles.json'))
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: .cache/warcraft-logs-forever
+          key: forever-logs-profiles-v1-${{ hashFiles('.cache/warcraft-logs-forever/profiles.json') }}
       - name: Save Blizzard item lookups and rate-limit cooldown
         if: >-
           !cancelled() && steps.blizzard-cache.outcome == 'success' &&

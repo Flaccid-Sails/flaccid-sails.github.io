@@ -148,7 +148,7 @@ function gearFingerprint(items) {
         (item.bonus_list ?? []).toSorted((a, b) => a - b),
         (item.sockets ?? []).map(socket => [socket.socket_type?.type, socket.item?.id]),
         (item.enchantments ?? []).map(enchant => [enchant.enchantment_slot?.id, enchant.enchantment_id,
-            enchant.source_item?.id, enchant.display_string]).sort(),
+        enchant.source_item?.id, enchant.display_string]).sort(),
     ]).sort(([a], [b]) => a.localeCompare(b));
     return createHash('sha256').update(JSON.stringify(slots)).digest('hex');
 }
@@ -233,7 +233,7 @@ async function refreshCharacter(rosterPlayer, rosterCharacter, saved, optional, 
 }
 
 export async function collectForever({ client, configuration, policy, previous, profiles = {}, wowheadCache,
-    now = Date.now(), requireRoster = false, onProgress = () => {} }) {
+    now = Date.now(), requireRoster = false, onProgress = () => { } }) {
     const path = `/data/wow/guild/${encodeURIComponent(configuration.guildSlug)}`;
     const optional = async url => {
         try { return await client.get(url); }

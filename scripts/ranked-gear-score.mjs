@@ -41,6 +41,8 @@ export function rankedGearScores(player, profile, maxLevel = 60) {
             best = Math.max(best, scoreOutfit(equipment, player.class, spec) ?? -1);
         }
     }
-    return { rankedEquippedGearScore: equipped, rankedGearScore: best >= 0 ? best : undefined,
-        rankedEquippedSpec: equipped !== undefined ? spec ?? null : undefined };
+    return {
+        rankedEquippedGearScore: equipped, rankedGearScore: best >= 0 ? best : undefined,
+        rankedEquippedSpec: equipped !== undefined ? spec ?? null : undefined
+    };
 }

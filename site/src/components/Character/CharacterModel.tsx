@@ -105,5 +105,5 @@ function CharacterViewerModel({ player, equipment }: { player: PlayerDTO; equipm
         </div>}
     </div>
         <p className='character-model-credit'>Models: <a href='https://github.com/Xian55/tortoise-db-viewer'
-            target='_blank' rel='noreferrer'>Tortoise DB</a> · © Blizzard</p></>;
+            target='_blank' rel='noreferrer'>Tortoise DB</a>. © Blizzard</p></>;
 }

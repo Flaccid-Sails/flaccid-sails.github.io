@@ -53,8 +53,10 @@ export async function planDeployment({ directory = process.cwd(), basePath = '/'
     await collect('site/public');
     const inputs = [];
     for (const file of files.sort()) inputs.push([file, digest(await readFile(resolve(directory, file)))]);
-    const fingerprint = digest(JSON.stringify({ version: 1, data: snapshot.contentHash,
-        basePath, artworkBaseUrl, inputs }));
+    const fingerprint = digest(JSON.stringify({
+        version: 1, data: snapshot.contentHash,
+        basePath, artworkBaseUrl, inputs
+    }));
     let deployed;
     try { deployed = (await readFile(resolve(directory, '.cache/site-deployment/fingerprint'), 'utf8')).trim(); }
     catch (error) { if (error.code !== 'ENOENT') throw error; }
@@ -69,8 +71,10 @@ export async function planDeployment({ directory = process.cwd(), basePath = '/'
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-    const result = await planDeployment({ basePath: process.env.SITE_BASE_PATH || '/',
-        artworkBaseUrl: process.env.ARTWORK_BASE_URL || '', force: process.env.FORCE_DEPLOY === 'true' });
+    const result = await planDeployment({
+        basePath: process.env.SITE_BASE_PATH || '/',
+        artworkBaseUrl: process.env.ARTWORK_BASE_URL || '', force: process.env.FORCE_DEPLOY === 'true'
+    });
     console.log(result.reason);
     if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT,
         `fingerprint=${result.fingerprint}\ndeploy=${result.deploy}\n`);

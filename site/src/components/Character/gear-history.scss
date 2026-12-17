@@ -38,11 +38,25 @@
         pointer-events: none;
     }
 
-    &:disabled { cursor: default; }
-    &:disabled::before { opacity: .65; }
-    &:disabled span { opacity: .6; }
-    &:enabled:is(:hover, :focus-visible, [aria-expanded='true'])::before { filter: brightness(1.16); }
-    &:enabled:is(:hover, :focus-visible) span { filter: brightness(1.25); }
+    &:disabled {
+        cursor: default;
+    }
+
+    &:disabled::before {
+        opacity: .65;
+    }
+
+    &:disabled span {
+        opacity: .6;
+    }
+
+    &:enabled:is(:hover, :focus-visible, [aria-expanded='true'])::before {
+        filter: brightness(1.16);
+    }
+
+    &:enabled:is(:hover, :focus-visible) span {
+        filter: brightness(1.25);
+    }
 
     &:focus-visible {
         outline: 1px solid #e6c677;
@@ -50,7 +64,7 @@
     }
 }
 
-.has-gear-history > :is(.character-equipment-hover, .character-equipment-frame) {
+.has-gear-history> :is(.character-equipment-hover, .character-equipment-frame) {
     position: relative;
     z-index: 4;
 }
@@ -60,16 +74,26 @@
     --history-arrow-offset: 4px 0;
     --history-tab-transform: scaleX(-1);
 
-    .gear-history-control { left: calc(var(--equipment-slot-size) - 12px); }
-    .gear-history-flyout { left: calc(100% - 1px); }
+    .gear-history-control {
+        left: calc(var(--equipment-slot-size) - 12px);
+    }
+
+    .gear-history-flyout {
+        left: calc(100% - 1px);
+    }
 }
 
 .character-equipment-info-left.has-gear-history {
     --history-arrow-angle: -90deg;
     --history-arrow-offset: -4px 0;
 
-    .gear-history-control { right: calc(var(--equipment-slot-size) - 12px); }
-    .gear-history-flyout { right: calc(100% - 1px); }
+    .gear-history-control {
+        right: calc(var(--equipment-slot-size) - 12px);
+    }
+
+    .gear-history-flyout {
+        right: calc(100% - 1px);
+    }
 }
 
 .character-equipment-info-up.has-gear-history {
@@ -92,7 +116,9 @@
         transform: translateX(-50%);
     }
 
-    .gear-history-toggle::before { background-image: url('./art/gear-flyout-tab-up.webp'); }
+    .gear-history-toggle::before {
+        background-image: url('./art/gear-flyout-tab-up.webp');
+    }
 }
 
 .character-equipment-slot.gear-history-open {
@@ -103,7 +129,9 @@
     }
 }
 
-.character-weapons:has(.gear-history-open) { z-index: 5; }
+.character-weapons:has(.gear-history-open) {
+    z-index: 5;
+}
 
 .gear-history-flyout {
     --history-row-height: calc(var(--equipment-slot-size) * .89);
@@ -174,14 +202,15 @@
 
     // The top half of each mask follows the native bevel. Its inset copy
     // clips the artwork and badges, leaving a continuous rarity-colored edge.
-    .character-equipment-quality { mask-position: left top; }
+    .character-equipment-quality {
+        mask-position: left top;
+    }
 
     .character-equipment-icon {
         box-sizing: border-box;
         width: 100%;
         height: 100%;
-        padding: calc(var(--tray-pixel) * 10) calc(var(--tray-pixel) * (var(--tray-window-right) + 1))
-            calc(var(--tray-pixel) * 9) calc(var(--tray-pixel) * (var(--tray-window-left) + 1));
+        padding: calc(var(--tray-pixel) * 10) calc(var(--tray-pixel) * (var(--tray-window-right) + 1)) calc(var(--tray-pixel) * 9) calc(var(--tray-pixel) * (var(--tray-window-left) + 1));
         object-fit: cover;
     }
 
@@ -195,5 +224,7 @@
         bottom: calc(var(--tray-pixel) * 8 - var(--enchant-overlap));
     }
 
-    .character-equipment-frame:hover { filter: brightness(1.25); }
+    .character-equipment-frame:hover {
+        filter: brightness(1.25);
+    }
 }

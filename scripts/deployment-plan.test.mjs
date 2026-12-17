@@ -18,9 +18,11 @@ function content() {
     };
 }
 function talents() {
-    return { schemaVersion: 1, checkedAt: '2026-11-06T00:00:00Z', changedAt: '2026-11-05T00:00:00Z',
+    return {
+        schemaVersion: 1, checkedAt: '2026-11-06T00:00:00Z', changedAt: '2026-11-05T00:00:00Z',
         sourceGeneratedAt: '2026-11-05', contentHash: 'old-source-hash', etag: 'old-etag', lastModified: 'yesterday',
-        classes: { Warrior: { trees: [{ name: 'Arms', talents: [{ name: 'Test talent', descriptions: ['Old effect'] }] }] } } };
+        classes: { Warrior: { trees: [{ name: 'Arms', talents: [{ name: 'Test talent', descriptions: ['Old effect'] }] }] } }
+    };
 }
 async function write(directory, file, contents) {
     const path = join(directory, file);
@@ -101,12 +103,12 @@ test('JSON object ordering does not create false changes', () => {
 test('source, styles, icons, dependencies, build scripts, and build URLs trigger publishing', async t => {
     for (const file of ['site/src/App.tsx', 'site/src/style.scss', 'site/public/icons/test.webp',
         'package-lock.json', 'site/vite.config.ts', 'scripts/build-image-sw.mjs', 'scripts/refresh-forever.mjs']) await t.test(file, async t => {
-        const directory = await fixture(t);
-        const first = await planDeployment({ directory });
-        await markDeployed(directory, first.fingerprint);
-        await write(directory, file, 'Updated build input');
-        assert.equal((await planDeployment({ directory })).deploy, true);
-    });
+            const directory = await fixture(t);
+            const first = await planDeployment({ directory });
+            await markDeployed(directory, first.fingerprint);
+            await write(directory, file, 'Updated build input');
+            assert.equal((await planDeployment({ directory })).deploy, true);
+        });
     const directory = await fixture(t);
     const first = await planDeployment({ directory });
     await markDeployed(directory, first.fingerprint);
@@ -176,8 +178,10 @@ test('the CLI emits the deployment decision and summary without changing the dep
     const output = join(directory, 'output');
     const summary = join(directory, 'summary');
     const script = fileURLToPath(new URL('./deployment-plan.mjs', import.meta.url));
-    execFileSync(process.execPath, [script], { cwd: directory,
-        env: { GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: summary }, stdio: 'pipe' });
+    execFileSync(process.execPath, [script], {
+        cwd: directory,
+        env: { GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: summary }, stdio: 'pipe'
+    });
     assert.equal(await readFile(output, 'utf8'), `fingerprint=${first.fingerprint}\ndeploy=false\n`);
     assert.match(await readFile(summary, 'utf8'), /skipping build, upload, and deployment/);
     assert.equal((await readFile(join(directory, '.cache/site-deployment/fingerprint'), 'utf8')).trim(), first.fingerprint);

@@ -69,7 +69,7 @@ def parse_slots(slug, tier, data, meta, items):
             slots.setdefault(slot, []).append(record)
 
             locations = [part for part in (source.get("source"), source.get("source_type")) if part]
-            info = [source["name"], QUALITIES[source["rarity"]], icon_path(source), " · ".join(dict.fromkeys(locations))]
+            info = [source["name"], QUALITIES[source["rarity"]], icon_path(source), ", ".join(dict.fromkeys(locations))]
             if items.setdefault(item_id, info) != info:
                 raise ValueError(f"Conflicting item metadata for {item_id}")
     return slots

@@ -1,8 +1,8 @@
-import { usageFields } from './warcraft-logs-quota.mjs';
+import { WarcraftLogsQuotaError } from './warcraft-logs-quota.mjs';
 
 // Report rankings supply the whole percentile for each kill. Only look up
 // decimals for the combined average, and only for the same player and kill.
-export function profilePercentiles(previousReports, findMember) {
+export function profilePercentiles(previousReports, findMember, progress = new Map()) {
     const saved = new Map();
     for (const report of previousReports ?? []) {
         for (const boss of report.historicalBosses ?? []) {
@@ -22,16 +22,14 @@ export function profilePercentiles(previousReports, findMember) {
         const scoreKey = [zone, id, role, boss].join('/');
         bestScores.set(scoreKey, Math.max(rank.log, bestScores.get(scoreKey) ?? 0));
         const key = [code, row.fightID, zone, boss, id, role, character.spec, character.amount, rank.log].join('/');
-        const cached = saved.get(key);
+        const cached = progress.get(key) ?? saved.get(key);
         if (cached) {
             rank.key = key;
             if (Number.isFinite(cached.percent) && Math.floor(cached.percent) === rank.log) {
                 rank.percent = cached.percent;
-                if (cached.lockedIn) {
-                    rank.lockedIn = true;
-                    return;
-                }
+                if (cached.lockedIn) rank.lockedIn = true;
             }
+            if (rank.lockedIn || progress.has(key)) return;
         }
         const group = [zone, id, metric].join('/');
         if (!lookups.has(group)) lookups.set(group, { zone, id, metric, kills: [] });
@@ -55,7 +53,7 @@ export function profilePercentiles(previousReports, findMember) {
         }
     }
 
-    async function resolve(graphql, budget, onProgress) {
+    async function resolve(graphql, onProgress) {
         // A lower kill cannot affect the average. Give every player a turn
         // before rechecking provisional results or unmatched personal bests.
         const pending = [];
@@ -67,22 +65,22 @@ export function profilePercentiles(previousReports, findMember) {
         }
         pending.sort((a, b) => a.priority - b.priority);
         while (pending.length) {
-            const size = budget.profileBatchSize;
-            if (!size) {
-                onProgress(`Warcraft Logs: deferred ${pending.length} profile lookups to preserve quota. Using historical report scores.`);
-                break;
-            }
-            const batch = pending.splice(0, size);
+            const batch = pending.splice(0, 5);
             const fields = batch.map(({ id, zone, metric }, i) => `p${i}: character(id: ${id}) {
                 scores: zoneRankings(zoneID: ${zone}, difficulty: 3, metric: ${metric}, compare: Rankings, timeframe: Historical)
             }`);
             try {
                 const profiles = await graphql(`query RaidProfiles {
-                    ${usageFields}
                     characterData { ${fields.join('\n')} }
                 }`, {}, 'characterData');
-                batch.forEach((lookup, i) => apply(lookup, profiles[`p${i}`]?.scores));
-            } catch {
+                batch.forEach((lookup, i) => {
+                    apply(lookup, profiles[`p${i}`]?.scores);
+                    for (const { key, rank } of lookup.kills) {
+                        progress.set(key, { percent: rank.percent, lockedIn: rank.lockedIn });
+                    }
+                });
+            } catch (error) {
+                if (error instanceof WarcraftLogsQuotaError) throw error;
                 onProgress('Warcraft Logs profile lookup failed. Keeping historical report scores for remaining averages.');
                 break;
             }

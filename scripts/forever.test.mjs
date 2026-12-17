@@ -13,24 +13,34 @@ import { scoreItem } from './gear-score.mjs';
 import { openWowheadCache } from './wowhead-cache.mjs';
 
 const configuration = { region: 'eu', ruleset: 'PvE', guildId: 42, guildSlug: 'test-guild', guildName: 'Test Guild' };
-const policy = { detailedLevel: 60, maxCharactersPerRun: 2, detailsRefreshHours: 6, inactiveAfterDays: 14,
-    inactiveRefreshHours: 168, wowheadItemLevelFallback: false };
-const summary = { id: 11, name: 'First', surname: 'Last', level: 60,
+const policy = {
+    detailedLevel: 60, maxCharactersPerRun: 2, detailsRefreshHours: 6, inactiveAfterDays: 14,
+    inactiveRefreshHours: 168, wowheadItemLevelFallback: false
+};
+const summary = {
+    id: 11, name: 'First', surname: 'Last', level: 60,
     character_class: { name: 'Paladin' }, guild: { id: 42 }, last_login_timestamp: Date.now(),
-    access_token: 'fixture-token', client_secret: 'fixture-secret' };
+    access_token: 'fixture-token', client_secret: 'fixture-secret'
+};
 const roster = { guild: { id: 42 }, members: [{ character: summary, rank: 3 }] };
-const equipment = { equipped_items: [{ item: { id: 5 }, name: 'Test sword', slot: { type: 'MAIN_HAND' },
-    quality: { type: 'COMMON' }, level: { value: 9 }, weapon: { damage: { display_string: '10 - 16 Damage' } } }] };
+const equipment = {
+    equipped_items: [{
+        item: { id: 5 }, name: 'Test sword', slot: { type: 'MAIN_HAND' },
+        quality: { type: 'COMMON' }, level: { value: 9 }, weapon: { damage: { display_string: '10 - 16 Damage' } }
+    }]
+};
 const statistics = { health: 230, strength: { base: 30, effective: 31 }, melee_crit: { value: 4.616 }, power_type: { name: 'Mana' } };
 
 function mockClient(routes) {
     const calls = [];
-    return { calls, async get(path) {
-        calls.push(path);
-        if (!(path in routes)) throw new BlizzardError(404);
-        if (routes[path] instanceof Error) throw routes[path];
-        return structuredClone(routes[path]);
-    } };
+    return {
+        calls, async get(path) {
+            calls.push(path);
+            if (!(path in routes)) throw new BlizzardError(404);
+            if (routes[path] instanceof Error) throw routes[path];
+            return structuredClone(routes[path]);
+        }
+    };
 }
 
 test('Blizzard-only collection uses realmless guild and character routes and publishes no log dependency', async () => {
@@ -88,11 +98,15 @@ test('only characters at level 10 or higher join the roster, including after lev
 test('a temporarily unavailable guild retains the matching live roster and details from level 10', async () => {
     const player = mapPlayer({ ...summary, level: 10 });
     const low = mapPlayer({ ...summary, id: 12, name: 'Low', level: 9 });
-    const previous = { mode: 'live', guild: { id: 42, region: 'eu', ruleset: 'PvE', name: 'Test Guild' },
-        players: [player, low], parameters: { lastUpdate: 100 } };
+    const previous = {
+        mode: 'live', guild: { id: 42, region: 'eu', ruleset: 'PvE', name: 'Test Guild' },
+        players: [player, low], parameters: { lastUpdate: 100 }
+    };
     const saved = { equipment: [], statistics: {}, fetchedAt: Date.now() };
-    const data = await collectForever({ client: mockClient({}), configuration, policy, previous,
-        profiles: { 'PvE/First Last': saved, 'PvE/Low Last': saved } });
+    const data = await collectForever({
+        client: mockClient({}), configuration, policy, previous,
+        profiles: { 'PvE/First Last': saved, 'PvE/Low Last': saved }
+    });
     assert.deepEqual(data.players, [player]);
     assert.deepEqual(data.profiles, { 'PvE/First Last': saved });
     assert.equal(data.sources.blizzard.roster, 'cached');
@@ -102,8 +116,10 @@ test('a temporarily unavailable guild retains the matching live roster and detai
 });
 
 test('rechecking a first unavailable snapshot does not invent a cached roster', async () => {
-    const previous = { mode: 'live', guild: { id: 42, region: 'eu', ruleset: 'PvE', name: 'Test Guild' },
-        players: [], parameters: {} };
+    const previous = {
+        mode: 'live', guild: { id: 42, region: 'eu', ruleset: 'PvE', name: 'Test Guild' },
+        players: [], parameters: {}
+    };
     const data = await collectForever({ client: mockClient({}), configuration, policy, previous });
     assert.equal(data.sources.blizzard.roster, 'unavailable');
     assert.equal(data.parameters.lastUpdate, undefined);
@@ -118,10 +134,14 @@ test('an actually empty roster clears old membership; a mismatched guild or tran
 });
 
 test('a roster login skips the lower-level summary, while unavailable details do not break the roster', async () => {
-    const client = mockClient({ '/data/wow/guild/test-guild/roster': { guild: { id: 42 }, members: [
-        { character: { ...summary, level: 10 }, rank: 3 },
-        { character: { ...summary, id: 12, name: 'Other' }, rank: 4 },
-    ] } });
+    const client = mockClient({
+        '/data/wow/guild/test-guild/roster': {
+            guild: { id: 42 }, members: [
+                { character: { ...summary, level: 10 }, rank: 3 },
+                { character: { ...summary, id: 12, name: 'Other' }, rank: 4 },
+            ]
+        }
+    });
     const data = await collectForever({ client, configuration, policy });
     assert.equal(data.players.length, 2);
     assert.equal(data.sources.blizzard.roster, 'available');
@@ -154,16 +174,24 @@ test('lower levels cache just the login lookup and get full details immediately 
 test('reaching the Blizzard limit after fetching the roster defers remaining profiles without losing their saved data', async () => {
     const first = { ...summary, id: 21, name: 'A' };
     const second = { ...summary, id: 22, name: 'B' };
-    const client = mockClient({ '/data/wow/guild/test-guild/roster': { ...roster, members: [
-        { character: first, rank: 1 }, { character: second, rank: 2 }, { character: summary, rank: 3 },
-    ] }, '/profile/wow/character/a-last': first,
-    '/profile/wow/character/b-last': new BlizzardLimitError('Blizzard request budget reached.') });
-    const previous = { mode: 'live', guild: { id: 42, region: 'eu', ruleset: 'PvE' },
-        players: [mapPlayer(second)], parameters: { lastUpdate: 1 } };
+    const client = mockClient({
+        '/data/wow/guild/test-guild/roster': {
+            ...roster, members: [
+                { character: first, rank: 1 }, { character: second, rank: 2 }, { character: summary, rank: 3 },
+            ]
+        }, '/profile/wow/character/a-last': first,
+        '/profile/wow/character/b-last': new BlizzardLimitError('Blizzard request budget reached.')
+    });
+    const previous = {
+        mode: 'live', guild: { id: 42, region: 'eu', ruleset: 'PvE' },
+        players: [mapPlayer(second)], parameters: { lastUpdate: 1 }
+    };
     const saved = { fetchedAt: 0, detailsVersion: 5, equipment: [], statistics: { health: 100 } };
     const logs = [];
-    const data = await collectForever({ client, configuration, policy: { ...policy, maxCharactersPerRun: 3 }, previous,
-        profiles: { 'PvE/B Last': saved }, onProgress: message => logs.push(message) });
+    const data = await collectForever({
+        client, configuration, policy: { ...policy, maxCharactersPerRun: 3 }, previous,
+        profiles: { 'PvE/B Last': saved }, onProgress: message => logs.push(message)
+    });
     assert.equal(data.sources.blizzard.roster, 'available');
     assert.ok(data.profiles['PvE/A Last'].fetchedAt > 0);
     assert.deepEqual(data.profiles['PvE/B Last'], saved);
@@ -175,8 +203,10 @@ test('fresh cached details are reused within policy limits', async () => {
     const player = { ...mapPlayer(summary), equipmentAvailable: true };
     const previous = { mode: 'live', guild: { ...configuration, id: 42, name: 'Test Guild' }, players: [player], parameters: { lastUpdate: 100 } };
     const client = mockClient({ '/data/wow/guild/test-guild/roster': roster });
-    const data = await collectForever({ client, configuration, policy, previous,
-        profiles: { 'PvE/First Last': { equipment: [], statistics: {}, fetchedAt: Date.now(), detailsVersion: 5 } } });
+    const data = await collectForever({
+        client, configuration, policy, previous,
+        profiles: { 'PvE/First Last': { equipment: [], statistics: {}, fetchedAt: Date.now(), detailsVersion: 5 } }
+    });
     assert.equal(data.players[0].equipmentAvailable, true);
     assert.ok(!client.calls.some(path => path.startsWith('/profile/')));
 });
@@ -186,21 +216,31 @@ test('an exhausted character request preserves its last complete details and the
     const key = 'PvE/First Last';
     const second = { ...summary, name: 'Second', id: 12 };
     const routes = {
-        '/data/wow/guild/test-guild/roster': { ...roster, members: [
-            { character: summary, rank: 1 }, { character: second, rank: 2 },
-        ] },
+        '/data/wow/guild/test-guild/roster': {
+            ...roster, members: [
+                { character: summary, rank: 1 }, { character: second, rank: 2 },
+            ]
+        },
         [path]: { ...summary, average_item_level: 60 },
-        [path + '/equipment']: { equipped_items: [{ ...equipment.equipped_items[0],
-            media: { key: { href: '/data/wow/media/item/5' } } }] },
+        [path + '/equipment']: {
+            equipped_items: [{
+                ...equipment.equipped_items[0],
+                media: { key: { href: '/data/wow/media/item/5' } }
+            }]
+        },
         [path + '/statistics']: statistics,
         '/data/wow/media/item/5': new BlizzardError(503),
         '/profile/wow/character/second-last': { ...second, average_item_level: 55 },
     };
     const player = { ...mapPlayer(summary), itemLevel: 50, characterPortrait: 'https://render.worldofwarcraft.com/old.jpg' };
-    const previous = { mode: 'live', guild: { id: 42, region: 'eu', ruleset: 'PvE' },
-        players: [player], parameters: { lastUpdate: 1 } };
-    const saved = { equipment: [{ id: 9 }], statistics: { health: 100 }, talentBuilds: [{ name: 'Active' }],
-        detailsVersion: 5, fetchedAt: 0 };
+    const previous = {
+        mode: 'live', guild: { id: 42, region: 'eu', ruleset: 'PvE' },
+        players: [player], parameters: { lastUpdate: 1 }
+    };
+    const saved = {
+        equipment: [{ id: 9 }], statistics: { health: 100 }, talentBuilds: [{ name: 'Active' }],
+        detailsVersion: 5, fetchedAt: 0
+    };
     const failed = mockClient(routes);
     const data = await collectForever({ client: failed, configuration, policy, previous, profiles: { [key]: saved } });
     assert.ok(failed.calls.indexOf('/data/wow/media/item/5') < failed.calls.indexOf('/profile/wow/character/second-last'));
@@ -224,43 +264,61 @@ test('a new character with a timed-out profile remains on the roster and eligibl
     assert.deepEqual(partial.profiles, {});
     assert.equal(partial.players[0].itemLevel, -1);
     assert.equal(partial.players[0].equipmentAvailable, false);
-    const recovered = await collectForever({ client: mockClient({ ...routes, [path]: { ...summary, average_item_level: 52 } }),
-        configuration, policy, previous: { ...partial, mode: 'live' }, profiles: partial.profiles });
+    const recovered = await collectForever({
+        client: mockClient({ ...routes, [path]: { ...summary, average_item_level: 52 } }),
+        configuration, policy, previous: { ...partial, mode: 'live' }, profiles: partial.profiles
+    });
     assert.equal(recovered.players[0].itemLevel, 52);
 });
 
 test('a level-60 profile backfills Blizzard media and talents, then serves both from cache', async () => {
     const path = '/profile/wow/character/first-last';
     const key = 'PvE/First Last';
-    const group = { is_active: true, specializations: [{ specialization: { name: 'Holy' }, spent_points: 2,
-        talents: [{ talent: { name: 'Divine Strength' }, talent_rank: 2 }] }] };
+    const group = {
+        is_active: true, specializations: [{
+            specialization: { name: 'Holy' }, spent_points: 2,
+            talents: [{ talent: { name: 'Divine Strength' }, talent_rank: 2 }]
+        }]
+    };
     const specs = { character: { id: 11 }, specialization_groups: [group] };
     const render = 'https://render.worldofwarcraft.com/forever-eu/character/1/11-main-raw.png';
     const portrait = 'https://render.worldofwarcraft.com/forever-eu/character/1/11-avatar.jpg';
-    const media = { character: { id: 11 }, assets: [
-        { key: 'avatar-sd', value: portrait.replace('avatar.jpg', 'avatar-sd.jpg') },
-        { key: 'main-raw', value: render }, { key: 'avatar', value: portrait },
-    ] };
-    const previous = { mode: 'live', guild: { id: 42, region: 'eu', ruleset: 'PvE' },
-        players: [mapPlayer(summary)], parameters: { lastUpdate: 1 } };
-    const routes = { '/data/wow/guild/test-guild/roster': roster, [path]: summary,
+    const media = {
+        character: { id: 11 }, assets: [
+            { key: 'avatar-sd', value: portrait.replace('avatar.jpg', 'avatar-sd.jpg') },
+            { key: 'main-raw', value: render }, { key: 'avatar', value: portrait },
+        ]
+    };
+    const previous = {
+        mode: 'live', guild: { id: 42, region: 'eu', ruleset: 'PvE' },
+        players: [mapPlayer(summary)], parameters: { lastUpdate: 1 }
+    };
+    const routes = {
+        '/data/wow/guild/test-guild/roster': roster, [path]: summary,
         [path + '/specializations']: specs, [path + '/character-media']: media,
-        [path + '/statistics']: statistics, [path + '/equipment']: equipment };
-    const collected = await collectForever({ client: mockClient(routes), configuration, policy, previous,
-        profiles: { [key]: { fetchedAt: Date.now(), detailsVersion: 2, equipment: [], statistics: {} } } });
+        [path + '/statistics']: statistics, [path + '/equipment']: equipment
+    };
+    const collected = await collectForever({
+        client: mockClient(routes), configuration, policy, previous,
+        profiles: { [key]: { fetchedAt: Date.now(), detailsVersion: 2, equipment: [], statistics: {} } }
+    });
     assert.equal(collected.players[0].characterRender, render);
     assert.equal(collected.players[0].characterPortrait, portrait);
     assert.equal(collected.players[0].talentsAvailable, true);
     assert.deepEqual(collected.profiles[key].talentBuilds, [{ name: 'Active', ranks: { 'Holy/Divine Strength': 2 } }]);
     const cachedClient = mockClient(routes);
-    const cached = await collectForever({ client: cachedClient, configuration, policy,
-        previous: { ...collected, mode: 'live' }, profiles: collected.profiles });
+    const cached = await collectForever({
+        client: cachedClient, configuration, policy,
+        previous: { ...collected, mode: 'live' }, profiles: collected.profiles
+    });
     assert.equal(cached.players[0].talentsAvailable, true);
     assert.equal(cached.players[0].characterRender, render);
     assert.equal(cached.players[0].characterPortrait, portrait);
     assert.ok(cachedClient.calls.every(call => !call.startsWith('/profile/')));
-    const partial = await collectForever({ client: mockClient({ ...routes, [path + '/equipment']: new BlizzardError(404) }),
-        configuration, policy });
+    const partial = await collectForever({
+        client: mockClient({ ...routes, [path + '/equipment']: new BlizzardError(404) }),
+        configuration, policy
+    });
     assert.equal(partial.players[0].equipmentAvailable, false);
     assert.equal(partial.players[0].talentsAvailable, true);
     assert.equal(characterRender(media, 12), undefined);
@@ -274,8 +332,10 @@ test('a refreshed portrait uses the SD avatar if needed and drops unavailable or
     const path = '/profile/wow/character/first-last';
     const base = 'https://render.worldofwarcraft.com/forever-eu/character/1/11';
     const sd = { key: 'avatar-sd', value: base + '-avatar-sd.jpg' };
-    const previous = { mode: 'live', guild: { id: 42, region: 'eu', ruleset: 'PvE' }, parameters: { lastUpdate: 1 },
-        players: [{ ...mapPlayer(summary), characterPortrait: base + '-avatar.jpg' }] };
+    const previous = {
+        mode: 'live', guild: { id: 42, region: 'eu', ruleset: 'PvE' }, parameters: { lastUpdate: 1 },
+        players: [{ ...mapPlayer(summary), characterPortrait: base + '-avatar.jpg' }]
+    };
     for (const [media, expected] of [
         [{ character: { id: 11 }, assets: [sd] }, sd.value],
         [{ character: { id: 12 }, assets: [sd] }, undefined],
@@ -296,18 +356,22 @@ test('both published image URLs follow gear changes even when Blizzard reuses it
     const path = '/profile/wow/character/first-last';
     const base = 'https://render.worldofwarcraft.com/forever-eu/character/1/11';
     const originals = [base + '-main-raw.png', base + '-avatar.jpg'];
-    const media = { character: { id: 11 }, assets: [
-        { key: 'main-raw', value: originals[0] }, { key: 'avatar', value: originals[1] },
-    ] };
+    const media = {
+        character: { id: 11 }, assets: [
+            { key: 'main-raw', value: originals[0] }, { key: 'avatar', value: originals[1] },
+        ]
+    };
     const sword = equipment.equipped_items[0];
     const helm = { ...sword, slot: { type: 'HEAD' }, item: { id: 6 } };
     const otherHelm = { ...helm, item: { id: 7 } };
     let now = Date.now(), previous, profiles;
     async function refresh(items, stats = statistics) {
         now += 7 * 3_600_000;
-        const client = mockClient({ '/data/wow/guild/test-guild/roster': roster, [path]: summary,
+        const client = mockClient({
+            '/data/wow/guild/test-guild/roster': roster, [path]: summary,
             [path + '/character-media']: media, [path + '/statistics']: stats,
-            [path + '/equipment']: items ? { equipped_items: items } : new BlizzardError(404) });
+            [path + '/equipment']: items ? { equipped_items: items } : new BlizzardError(404)
+        });
         const data = await collectForever({ client, configuration, policy, now, previous, profiles });
         profiles = data.profiles;
         previous = await publishForever(data, {}, directory);
@@ -341,16 +405,22 @@ test('missing item levels use the matching Forever catalog record once and keep 
     const ring = { item: { id: 8, key: { href } }, name: 'Ring', slot: { type: 'FINGER_1' } };
     const client = mockClient({
         '/data/wow/guild/test-guild/roster': roster, [path]: summary,
-        [path + '/equipment']: { equipped_items: [
-            equipment.equipped_items[0], ring, { ...ring, slot: { type: 'FINGER_2' } },
-            { ...ring, level: { value: 62 }, slot: { type: 'TRINKET_1' } },
-        ] }, [path + '/statistics']: statistics, [href]: { id: 8, level: 51, required_level: 46 },
+        [path + '/equipment']: {
+            equipped_items: [
+                equipment.equipped_items[0], ring, { ...ring, slot: { type: 'FINGER_2' } },
+                { ...ring, level: { value: 62 }, slot: { type: 'TRINKET_1' } },
+            ]
+        }, [path + '/statistics']: statistics, [href]: { id: 8, level: 51, required_level: 46 },
     });
-    const previous = { mode: 'live', guild: { id: 42, region: 'eu', ruleset: 'PvE' },
-        players: [mapPlayer(summary)], parameters: { lastUpdate: 1 } };
+    const previous = {
+        mode: 'live', guild: { id: 42, region: 'eu', ruleset: 'PvE' },
+        players: [mapPlayer(summary)], parameters: { lastUpdate: 1 }
+    };
     const key = 'PvE/First Last';
-    const { players, profiles } = await collectForever({ client, configuration, policy, previous,
-        profiles: { [key]: { fetchedAt: Date.now(), detailsVersion: 4 } } });
+    const { players, profiles } = await collectForever({
+        client, configuration, policy, previous,
+        profiles: { [key]: { fetchedAt: Date.now(), detailsVersion: 4 } }
+    });
     assert.deepEqual(profiles[key].equipment.map(item => [item.itemLevel, item.itemLevelSource]), [
         [9, undefined], [51, 'blizzard-catalog'], [51, 'blizzard-catalog'], [62, undefined],
     ]);
@@ -361,7 +431,8 @@ test('missing item levels use the matching Forever catalog record once and keep 
 test('an incomplete or unavailable item catalog still publishes the character equipment', async () => {
     const path = '/profile/wow/character/first-last';
     const items = [1, 2, 3, 4, 5].map(id => ({ ...equipment.equipped_items[0], item: { id }, level: undefined }));
-    const client = mockClient({ '/data/wow/guild/test-guild/roster': roster, [path]: summary,
+    const client = mockClient({
+        '/data/wow/guild/test-guild/roster': roster, [path]: summary,
         [path + '/equipment']: { equipped_items: items }, [path + '/statistics']: statistics,
         '/data/wow/item/1': { id: 99, level: 10 }, '/data/wow/item/2': { id: 2, required_level: 20 },
         '/data/wow/item/4': new BlizzardError(503, 'item catalog'),
@@ -390,7 +461,7 @@ test('publication recalculates the roster estimate from cached gear and clears i
     t.after(() => rm(output, { recursive: true, force: true }));
     const player = { ...mapPlayer(summary), estimatedEquippedItemLevel: 30 };
     const gear = [{ id: 1, slot: 'HEAD', itemLevel: 52, quality: 'EPIC', itemLevelSource: 'wowhead' },
-        { id: 2, slot: 'CHEST', itemLevel: 55, quality: 'RARE', itemLevelSource: 'blizzard-catalog' }];
+    { id: 2, slot: 'CHEST', itemLevel: 55, quality: 'RARE', itemLevelSource: 'blizzard-catalog' }];
     const data = { players: [player], profiles: { 'PvE/First Last': { equipment: gear } } };
     const published = async () => (await publishForever(data, {}, output)).players[0];
     assert.equal((await published()).estimatedEquippedItemLevel, 53);
@@ -428,8 +499,10 @@ test('Forever GearScore follows TacoTip rarity, slot and Hunter weighting', () =
 
 test('an unavailable gear fallback preserves the last API level until a fresh level is available', async () => {
     const oldPlayer = { ...mapPlayer(summary), itemLevel: 52 };
-    const previous = { mode: 'live', guild: { id: 42, region: 'eu', ruleset: 'PvE' },
-        players: [oldPlayer], parameters: { lastUpdate: 1 } };
+    const previous = {
+        mode: 'live', guild: { id: 42, region: 'eu', ruleset: 'PvE' },
+        players: [oldPlayer], parameters: { lastUpdate: 1 }
+    };
     const routes = { '/data/wow/guild/test-guild/roster': roster, '/profile/wow/character/first-last': summary };
     const result = await collectForever({ client: mockClient(routes), configuration, policy, previous });
     assert.equal(result.players[0].itemLevel, 52);
@@ -484,7 +557,8 @@ test('unresolved gear preserves upgrades and the previous maximum until all obse
 
 test('the default public fallback reads Forever base levels by ID and ignores required levels', async () => {
     const requested = [];
-    const lookup = createCatalogItemLookup({ region: 'eu',
+    const lookup = createCatalogItemLookup({
+        region: 'eu',
         optional: async path => path.endsWith('/6') ? { id: 6, level: 52 } : undefined,
         fetchImpl: async (url, options) => {
             requested.push(url);
@@ -508,10 +582,14 @@ test('existing Wowhead gear seeds the disk cache and rate-limited runs serve las
     const start = Date.UTC(2026, 10, 1);
     const week = 7 * 24 * 60 * 60 * 1000;
     t.mock.timers.enable({ apis: ['Date'], now: start });
-    const profiles = { 'PvE/Sailor': { fetchedAt: start, equipment: [
-        { id: 5, itemLevel: 53, itemLevelSource: 'wowhead' },
-        { id: 6, itemLevel: 62, itemLevelSource: 'blizzard-catalog' },
-    ] } };
+    const profiles = {
+        'PvE/Sailor': {
+            fetchedAt: start, equipment: [
+                { id: 5, itemLevel: 53, itemLevelSource: 'wowhead' },
+                { id: 6, itemLevel: 62, itemLevelSource: 'blizzard-catalog' },
+            ]
+        }
+    };
     const requested = [];
     const newLookup = async () => createCatalogItemLookup({
         region: 'eu', optional: async () => undefined, wowheadCache: await openWowheadCache(directory, profiles),
@@ -549,17 +627,25 @@ test('Undead characters use the standard model when Blizzard provides both rende
 });
 
 test('specializations keep alternate builds, unspent points, and the active group first', () => {
-    const group = (is_active, spent_points) => ({ is_active, specializations: [{ specialization_name: 'Holy',
-        spent_points, talents: spent_points ? [{ talent: { name: 'Divine Strength' }, talent_rank: spent_points }] : [] }] });
-    assert.deepEqual(characterTalents({ character: { id: 11 },
-        specialization_groups: [group(false, 0), group(true, 3)] }, 11), [
+    const group = (is_active, spent_points) => ({
+        is_active, specializations: [{
+            specialization_name: 'Holy',
+            spent_points, talents: spent_points ? [{ talent: { name: 'Divine Strength' }, talent_rank: spent_points }] : []
+        }]
+    });
+    assert.deepEqual(characterTalents({
+        character: { id: 11 },
+        specialization_groups: [group(false, 0), group(true, 3)]
+    }, 11), [
         { name: 'Active', ranks: { 'Holy/Divine Strength': 3 } }, { name: 'Alternate', ranks: {} },
     ]);
 });
 
 test('additional Forever modifiers preserve zero and distinguish melee, ranged and spell hit', () => {
-    const stats = mapStatistics({ movement_speed: 100, melee_hit: { value: 4 }, ranged_hit: { value: 3 },
-        spell_hit: { value: 5 }, expertise: 0 });
+    const stats = mapStatistics({
+        movement_speed: 100, melee_hit: { value: 4 }, ranged_hit: { value: 3 },
+        spell_hit: { value: 5 }, expertise: 0
+    });
     assert.deepEqual([stats.movementSpeed, stats.meleeHit, stats.rangedHit, stats.spellHit, stats.expertise],
         [100, 4, 3, 5, 0]);
     assert.equal(stats.rangedAttackPower, undefined);
@@ -568,12 +654,16 @@ test('additional Forever modifiers preserve zero and distinguish melee, ranged a
 test('canonical character URLs and legacy equipment tooltip details survive normalization', () => {
     const player = mapPlayer({ ...summary, key: { href: 'https://eu.api.blizzard.com/profile/wow/character/canonical-name?namespace=profile-forever-eu' } });
     assert.equal(player.slug, 'canonical-name');
-    const item = mapEquipment({ equipped_items: [{ ...equipment.equipped_items[0],
-        transmog: { display_string: 'Transmogrified to Test sword' }, enchantments: [
-            { display_string: 'Enchanted: +5 Strength', enchantment_slot: { id: 0 } },
-            { display_string: 'Socket Bonus: +2 Stamina', enchantment_slot: { id: 5 } },
-            { display_string: '+3 Strength', source_item: { id: 8 }, enchantment_slot: { id: 2 } },
-        ] }] }, new Map([[8, 'icons/test.webp']]))[0];
+    const item = mapEquipment({
+        equipped_items: [{
+            ...equipment.equipped_items[0],
+            transmog: { display_string: 'Transmogrified to Test sword' }, enchantments: [
+                { display_string: 'Enchanted: +5 Strength', enchantment_slot: { id: 0 } },
+                { display_string: 'Socket Bonus: +2 Stamina', enchantment_slot: { id: 5 } },
+                { display_string: '+3 Strength', source_item: { id: 8 }, enchantment_slot: { id: 2 } },
+            ]
+        }]
+    }, new Map([[8, 'icons/test.webp']]))[0];
     assert.equal(item.enchant, '+5 Strength');
     assert.equal(item.socketBonus, '+2 Stamina');
     assert.equal(item.transmog, 'Transmogrified to Test sword');
@@ -582,12 +672,14 @@ test('canonical character URLs and legacy equipment tooltip details survive norm
 
 test('transport never forwards authentication to an untrusted URL, redirect or wrong namespace', async () => {
     const calls = [];
-    const client = createBlizzardClient({ clientId: 'fixture-id', clientSecret: 'fixture-secret', region: 'eu', sleep: async () => {},
+    const client = createBlizzardClient({
+        clientId: 'fixture-id', clientSecret: 'fixture-secret', region: 'eu', sleep: async () => { },
         fetchImpl: async (url, options) => {
             calls.push({ url: String(url), options });
             if (String(url).includes('/token')) return Response.json({ access_token: 'fixture-token' });
             return Response.json({ id: 42 });
-        } });
+        }
+    });
     for (const path of ['https://example.com/data/wow/guild/test',
         'https://us.api.blizzard.com/data/wow/guild/test', '/data/wow/guild/test?access_token=anything',
         '/data/wow/guild/test?namespace=profile-eu', '/data/wow/item/index', '/data/wow/item/42/extra',
@@ -606,14 +698,16 @@ test('transport never forwards authentication to an untrusted URL, redirect or w
 
 test('authentication, remote and network errors cannot echo fixture secrets or tokens', async () => {
     for (const scenario of ['auth', 'remote', 'network']) {
-        const client = createBlizzardClient({ clientId: 'fixture-id', clientSecret: 'fixture-secret', region: 'eu', sleep: async () => {},
+        const client = createBlizzardClient({
+            clientId: 'fixture-id', clientSecret: 'fixture-secret', region: 'eu', sleep: async () => { },
             fetchImpl: async url => {
                 if (scenario === 'network') throw new Error('fixture-secret fixture-token');
                 if (String(url).includes('/token')) return scenario === 'auth'
                     ? Response.json({ error: 'fixture-secret fixture-token' }, { status: 400 })
                     : Response.json({ access_token: 'fixture-token' });
                 return Response.json({ error: 'fixture-secret fixture-token' }, { status: 404 });
-            } });
+            }
+        });
         await assert.rejects(client.get('/data/wow/guild/test'), error =>
             !String(error).includes('fixture-secret') && !String(error).includes('fixture-token'));
     }
@@ -625,13 +719,15 @@ test('the client recovers from a temporary token failure, a timeout and an inter
         new Error('fixture network failure'), new Response('{"members":'), Response.json(roster),
     ];
     const calls = [];
-    const client = createBlizzardClient({ clientId: 'fixture-id', clientSecret: 'fixture-secret', region: 'eu',
-        sleep: async () => {}, maxRetries: 2, fetchImpl: async url => {
+    const client = createBlizzardClient({
+        clientId: 'fixture-id', clientSecret: 'fixture-secret', region: 'eu',
+        sleep: async () => { }, maxRetries: 2, fetchImpl: async url => {
             calls.push(new URL(url).pathname);
             const reply = replies.shift();
             if (reply instanceof Error) throw reply;
             return reply;
-        } });
+        }
+    });
     const path = '/data/wow/guild/test-guild/roster';
     assert.deepEqual(await client.get(path), roster);
     assert.deepEqual(calls, ['/token', '/token', path, path, path]);

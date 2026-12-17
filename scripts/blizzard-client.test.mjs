@@ -26,7 +26,8 @@ test('item lookups share a persistent cache without caching roster data or raw r
     const path = await directory(t);
     const calls = [];
     let now = Date.UTC(2026, 10, 1);
-    const makeClient = async () => createBlizzardClient({ ...credentials, sleep: async () => {}, now: () => now,
+    const makeClient = async () => createBlizzardClient({
+        ...credentials, sleep: async () => { }, now: () => now,
         cache: await openLookupCache(path, 'blizzard-forever'), fetchImpl: async url => {
             const route = new URL(url).pathname;
             calls.push(route);
@@ -36,7 +37,8 @@ test('item lookups share a persistent cache without caching roster data or raw r
             if (route === catalog) return Response.json({ id: 5, level: { value: 60 }, token: 'fixture-remote-secret' });
             if (route === missing) return new Response(null, { status: 404 });
             assert.fail('Unexpected request');
-        } });
+        }
+    });
     const first = await makeClient();
     await first.get(roster);
     assert.deepEqual(await first.get(media), icon);
@@ -72,14 +74,18 @@ test('item lookups share a persistent cache without caching roster data or raw r
 
 test('a per-run budget counts authentication, failed calls, and retries before sending', async () => {
     let requests = 0;
-    const client = createBlizzardClient({ ...credentials, maxRequests: 3, sleep: async () => {}, fetchImpl: async url => {
-        requests++;
-        return new URL(url).pathname === '/token' ? token() : new Response(null, { status: 503 });
-    } });
+    const client = createBlizzardClient({
+        ...credentials, maxRequests: 3, sleep: async () => { }, fetchImpl: async url => {
+            requests++;
+            return new URL(url).pathname === '/token' ? token() : new Response(null, { status: 503 });
+        }
+    });
     await assert.rejects(client.get(roster), /request budget reached/);
     assert.equal(requests, 3);
-    assert.deepEqual(client.stats, { requests: 3, retries: 1, itemCacheHits: 0,
-        byOperation: { authentication: 1, 'guild roster': 2 } });
+    assert.deepEqual(client.stats, {
+        requests: 3, retries: 1, itemCacheHits: 0,
+        byOperation: { authentication: 1, 'guild roster': 2 }
+    });
 });
 
 test('HTTP 429 stops calls immediately and persists Retry-After across refreshes', async t => {
@@ -87,13 +93,15 @@ test('HTTP 429 stops calls immediately and persists Retry-After across refreshes
     let now = Date.UTC(2026, 10, 1);
     const calls = [];
     const sleeps = [];
-    const makeClient = async rateLimited => createBlizzardClient({ ...credentials, now: () => now,
+    const makeClient = async rateLimited => createBlizzardClient({
+        ...credentials, now: () => now,
         sleep: async ms => sleeps.push(ms), cache: await openLookupCache(path, 'blizzard-forever'), fetchImpl: async url => {
             const route = new URL(url).pathname;
             calls.push(route);
             if (route === '/token') return token();
             return rateLimited ? new Response(null, { status: 429, headers: { 'Retry-After': '2400' } }) : Response.json({ members: [] });
-        } });
+        }
+    });
     await assert.rejects((await makeClient(true)).get(roster), /HTTP 429.*00:40:00/);
     assert.deepEqual(calls, ['/token', roster]);
     assert.deepEqual(sleeps, [500]);
@@ -111,8 +119,10 @@ test('Retry-After supports HTTP dates and defaults to one hour when absent', asy
         [{ 'Retry-After': new Date(now + 600_000).toUTCString() }, '00:10:00'],
         [{}, '01:00:00'],
     ]) {
-        const client = createBlizzardClient({ ...credentials, now: () => now, sleep: async () => {},
-            fetchImpl: async () => new Response(null, { status: 429, headers }) });
+        const client = createBlizzardClient({
+            ...credentials, now: () => now, sleep: async () => { },
+            fetchImpl: async () => new Response(null, { status: 429, headers })
+        });
         await assert.rejects(client.get(roster), new RegExp(`HTTP 429.*${expected}`));
         assert.equal(client.stats.requests, 1);
     }
