@@ -15,6 +15,13 @@ export const logRoles: { value: LogRole; label: string }[] = [
 
 const validParse = (log: number) => Number.isFinite(log) && log >= 0 && log <= 100;
 
+type Parse = Pick<PlayerLogEntry, 'log' | 'cachedToday'>;
+
+export function isBetterParse(parse: Parse, previous?: Parse) {
+    return !previous || parse.log > previous.log ||
+        (parse.log === previous.log && previous.cachedToday === true && !parse.cachedToday);
+}
+
 export function searchLogHistory(history: PlayerLogEntry[], zones: ZoneDTO[], query: string): PlayerLogEntry[] {
     const search = query.trim().toLocaleLowerCase();
     if (!search) return history;
@@ -39,9 +46,10 @@ export function collectPlayerLogHistory(reports: ReportDTO[]): Map<string, Playe
                     if (!history) players.set(playerKey, history = new Map());
                     const key = JSON.stringify([report.code, report.zoneId, boss.id, boss.difficulty, role]);
                     const previous = history.get(key);
-                    if (!previous || parse.log > previous.log) history.set(key, {
+                    if (isBetterParse(parse, previous)) history.set(key, {
                         reportCode: report.code, reportTitle: report.title, endTime: report.endTime,
                         zoneId: report.zoneId, bossId: boss.id, difficulty: boss.difficulty, role, log: parse.log,
+                        ...(parse.cachedToday && { cachedToday: true }),
                     });
                 }
             }
@@ -63,6 +71,6 @@ export function summarizeLogSeries(series: PlayerLogEntry[]) {
     if (!series.length) return undefined;
     const first = series[0];
     const latest = series[series.length - 1];
-    const best = series.reduce((best, entry) => entry.log > best.log ? entry : best);
+    const best = series.reduce((best, entry) => isBetterParse(entry, best) ? entry : best);
     return { first, latest, best, change: latest.log - first.log };
 }

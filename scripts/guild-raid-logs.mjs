@@ -18,41 +18,53 @@ export function guildRaidLogs(raidReports, players, guild) {
     const findMember = guildMemberLookup(players, guild?.region);
     const zoneMap = new Map();
     const reports = [];
-    const historical = raidReports?.some(report => report.historicalBosses?.length);
     const scoreReports = [];
-    const precise = new Map();
-    function guildMembers(rankings, bossId, field) {
+    const historicalBest = new Map();
+    function guildMembers(rankings = [], bossId, field) {
         const members = [];
         for (const ranking of rankings) {
+            if (!Number.isFinite(ranking.log) || ranking.log < 0 || ranking.log > 100) continue;
             const player = findMember(ranking.name, ranking.realm, ranking.region);
             if (!player) continue;
             members.push({ name: player.name, realm: player.realm, log: ranking.log });
-            if (field && Number.isFinite(ranking.percent) && ranking.percent <= 100 && Math.floor(ranking.percent) === ranking.log) {
+            if (field) {
                 const key = `${player.realm}/${player.name}/${bossId}/${field}`;
-                precise.set(key, Math.max(precise.get(key) ?? 0, ranking.percent));
+                const score = Number.isFinite(ranking.percent) && ranking.percent <= 100 && Math.floor(ranking.percent) === ranking.log
+                    ? ranking.percent : ranking.log;
+                historicalBest.set(key, Math.max(historicalBest.get(key) ?? 0, score));
             }
         }
         return members;
     }
-    function guildBosses(bosses, historical = false) {
-        return bosses.map(boss => {
-            const result = { id: boss.id, difficulty: boss.difficulty };
-            for (const [role, field] of Object.entries(roleFields)) {
-                result[role] = guildMembers(boss[role], boss.id, historical && field);
-            }
-            return result;
-        });
-    }
     for (const report of raidReports ?? []) {
         if (!report.bosses) continue; // Cached recaps from before rankings were collected.
         const { code, title, endTime, zoneId } = report;
-        const today = { code, title, endTime, zoneId, bosses: guildBosses(report.bosses) };
+        const today = { code, title, endTime, zoneId, bosses: [] };
+        const scores = { ...today, bosses: [] };
         reports.push(today);
-        const bosses = historical ? report.historicalBosses : report.bosses;
-        if (!bosses) continue;
-        scoreReports.push(historical ? { ...today, bosses: guildBosses(bosses, true) } : today);
+        scoreReports.push(scores);
         if (!zoneMap.has(zoneId)) zoneMap.set(zoneId, { id: zoneId, name: report.zoneName || 'Unspecified raid', bosses: new Map() });
-        for (const boss of bosses) zoneMap.get(zoneId).bosses.set(boss.id, { id: boss.id, name: boss.name });
+        for (const [index, boss] of report.bosses.entries()) {
+            const { id, name, difficulty } = boss;
+            zoneMap.get(zoneId).bosses.set(id, { id, name });
+            // Both lists follow the same kills, including when WCL has only
+            // published some of the historical rankings for a new kill.
+            const candidate = report.historicalBosses?.[index];
+            const historical = candidate?.id === id && candidate?.difficulty === difficulty ? candidate : undefined;
+            const current = { id, difficulty };
+            const scored = { id, difficulty };
+            for (const [role, field] of Object.entries(roleFields)) {
+                current[role] = guildMembers(boss[role], id);
+                const ranked = guildMembers(historical?.[role], id, field);
+                const known = new Set(ranked.map(player => player.name));
+                for (const player of current[role]) {
+                    if (!known.has(player.name)) ranked.push({ ...player, cachedToday: true });
+                }
+                scored[role] = ranked;
+            }
+            today.bosses.push(current);
+            scores.bosses.push(scored);
+        }
     }
     const zones = [...zoneMap.values()].map(zone => ({ ...zone, bosses: [...zone.bosses.values()] }));
     const dashboard = summarizeReports(scoreReports, zones);
@@ -63,7 +75,6 @@ export function guildRaidLogs(raidReports, players, guild) {
         if (!entries?.length) continue;
         const best = new Map();
         for (const entry of entries) {
-            if (!historical) entry.cachedToday = true;
             const field = roleFields[entry.role];
             if (!best.has(entry.bossId)) best.set(entry.bossId, { bossId: entry.bossId, difficulty: entry.difficulty });
             const boss = best.get(entry.bossId);
@@ -73,8 +84,11 @@ export function guildRaidLogs(raidReports, players, guild) {
         const summary = { bosses, killedBosses: bosses.length, difficulty: entries[0].difficulty };
         for (const field of Object.values(roleFields)) {
             const scores = bosses.filter(boss => boss[field] !== undefined).map(boss => {
-                const percent = precise.get(`${player.realm}/${player.name}/${boss.bossId}/${field}`);
-                return Math.floor(percent) === boss[field] ? percent : boss[field];
+                const historical = historicalBest.get(`${player.realm}/${player.name}/${boss.bossId}/${field}`);
+                // A tied historical score wins and keeps its profile precision.
+                if (historical === boss[field] || Math.floor(historical) === boss[field]) return historical;
+                (boss.provisional ??= {})[field] = true;
+                return boss[field];
             });
             if (scores.length) summary[field] = scores.reduce((sum, score) => sum + score, 0) / scores.length;
         }

@@ -1,14 +1,14 @@
+import { isBetterParse } from '../site/src/utils/log-progress.ts';
+
 function bestLogs(bosses, select) {
     const byCharacter = new Map();
     for (const boss of bosses) {
         for (const log of select(boss)) {
             const key = `${log.realm}/${log.name}`;
-            const current = byCharacter.get(key);
-            if (!current) {
-                byCharacter.set(key, { name: log.name, realm: log.realm, log: log.log });
-            } else {
-                current.log = Math.max(current.log, log.log);
-            }
+            if (isBetterParse(log, byCharacter.get(key))) byCharacter.set(key, {
+                name: log.name, realm: log.realm, log: log.log,
+                ...(log.cachedToday && { cachedToday: true }),
+            });
         }
     }
     return [...byCharacter.values()];

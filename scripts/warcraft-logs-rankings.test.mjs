@@ -25,8 +25,8 @@ function fixture(raids, { locked = true, failProfiles = false, rejectAt } = {}) 
         if (query.includes('query RaidReports')) return response({
             reportData: {
                 reports: {
-                    data: raids.map(({ zone, code }) =>
-                        ({ code, zone: { id: zone }, visibility: 'public', startTime: 100, endTime: 10000 }))
+                    data: raids.map(({ zone, code, startTime = 100 }) =>
+                        ({ code, zone: { id: zone }, visibility: 'public', startTime, endTime: startTime + 9900 }))
                 }
             }
         });
@@ -122,6 +122,83 @@ test('Light Shaft has historical guild scores and one combined precise average, 
     const repeat = fixture(raids);
     assert.deepEqual(await repeat.run(members, JSON.parse(JSON.stringify(recap))), recap);
     assert.equal(repeat.profiles.length, 0);
+});
+
+test('a new kill uses Today until its historical rankings arrive, even with older locked scores', async () => {
+    const previous = await fixture(raids).run(members);
+    const latest = { ...raids[1], code: 'new', startTime: 20000, bosses: [{ boss: 251084, today: 88, historical: null }] };
+    const pending = fixture([latest, ...raids]);
+    const recap = await pending.run(members, previous);
+    const scores = guildRaidLogs(recap.reports, members, guild);
+    assert.deepEqual(pending.profiles, []);
+    assert.deepEqual(recap.reports[0].historicalBosses[0].healers, []);
+    assert.deepEqual(scores.reports[0].bosses[0].healers, [{ name: light.name, realm: 'PvE', log: 88 }]);
+    const history = scores.history.get('PvE/Light Shaft');
+    assert.deepEqual(history.slice(0, -1), guildRaidLogs(previous.reports, members, guild).history.get('PvE/Light Shaft'));
+    assert.equal(history.at(-1).cachedToday, true);
+    assert.equal(history.at(-1).log, 88);
+    assert.equal(scores.logs['pve-Light Shaft'].killedBosses, 3);
+    assert.equal(scores.logs['pve-Light Shaft'].healer.toFixed(1), '79.5');
+    assert.deepEqual(scores.logs['pve-Light Shaft'].bosses.find(b => b.bossId === 251084).provisional, { healer: true });
+    assert.deepEqual(scores.dashboard[0].healers, [{ name: light.name, realm: 'PvE', log: 88, cachedToday: true }]);
+
+    latest.bosses[0].historical = 65;
+    const fresh = await fixture([latest, ...raids]).run(members, recap);
+    const updated = guildRaidLogs(fresh.reports, members, guild);
+    assert.deepEqual(updated.reports, scores.reports);
+    const finalized = updated.history.get('PvE/Light Shaft');
+    assert.deepEqual(finalized.map(entry => entry.log), [80, 70, 70, 65]);
+    assert.ok(finalized.every(entry => !entry.cachedToday));
+    assert.equal(updated.logs['pve-Light Shaft'].healer.toFixed(1), '73.8');
+    assert.ok(updated.logs['pve-Light Shaft'].bosses.every(b => !b.provisional));
+    assert.deepEqual(updated.dashboard[0].healers, [{ name: light.name, realm: 'PvE', log: 70 }]);
+
+    // Even when the whole percentile stays the same, use the historical
+    // fraction and retire the provisional marker.
+    latest.bosses[0].historical = 88;
+    latest.bosses[0].percent = 88.6;
+    const matched = await fixture([latest, ...raids]).run(members, recap);
+    const precise = guildRaidLogs(matched.reports, members, guild);
+    assert.equal(precise.logs['pve-Light Shaft'].healer.toFixed(1), '79.7');
+    assert.equal(precise.history.get('PvE/Light Shaft').at(-1).cachedToday, undefined);
+    assert.equal(precise.dashboard[0].healers[0].cachedToday, undefined);
+});
+
+test('missing rankings fall back per player, role and kill, preserving historical zeros and ties', () => {
+    const rank = (name, log) => ({ name, log, realm: 'Normal', region: 'EU' });
+    const boss = (dps, tanks = [], healers = []) => ({ id: 1, name: 'Boss', difficulty: 3, dps, tanks, healers });
+    const report = {
+        code: 'partial', endTime: 1000, zoneId: 3001,
+        bosses: [
+            boss([rank('One', 95), rank('Two', 82), rank('Guest', 99)], [rank('Three', 73)]),
+            boss([rank('One', 90)], [], [rank('Three', 85)]),
+        ],
+        historicalBosses: [
+            boss([rank('ONE', 0), rank('Two', null), { ...rank('Two', 50), region: 'US' }]),
+            boss([], [], [rank('Three', 61)]),
+        ],
+    };
+    const players = roster(['One', 'Two', 'Three']);
+    const first = guildRaidLogs([{ ...report, bosses: report.bosses.slice(0, 1) }], players, guild);
+    assert.equal(first.logs['pve-One'].dps, 0);
+    assert.equal(first.history.get('PvE/One')[0].cachedToday, undefined);
+    assert.equal(first.logs['pve-Two'].dps, 82);
+    assert.equal(first.history.get('PvE/Two')[0].cachedToday, true);
+    assert.equal(first.history.size, 3);
+
+    const partial = guildRaidLogs([report], players, guild);
+    assert.equal(partial.history.get('PvE/One')[0].log, 90);
+    assert.equal(partial.logs['pve-Three'].healer, 61);
+    assert.equal(partial.logs['pve-Three'].tank, 73);
+    assert.deepEqual(partial.logs['pve-Three'].bosses[0].provisional, { tank: true });
+    assert.equal(partial.dashboard[0].tanks[0].cachedToday, true);
+
+    report.historicalBosses[1].dps.push({ ...rank('Two', 82), percent: 82.4 });
+    const tied = guildRaidLogs([report], players, guild);
+    assert.equal(tied.logs['pve-Two'].dps, 82.4);
+    assert.equal(tied.logs['pve-Two'].bosses[0].provisional, undefined);
+    assert.equal(tied.history.get('PvE/Two')[0].cachedToday, undefined);
+    assert.equal(tied.dashboard[0].dps.find(p => p.name === 'Two').cachedToday, undefined);
 });
 
 test('provisional scores are refreshed, and a different personal best cannot replace an eligible guild kill', async () => {

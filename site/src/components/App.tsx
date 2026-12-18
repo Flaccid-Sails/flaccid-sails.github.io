@@ -135,6 +135,7 @@ export function App() {
         <SpecializationsDialog players={snapshot?.players} />
         {logProgressPlayer && snapshot && <Suspense fallback={null}>
             <LogProgressDialog key={`${logProgressPlayer.realm}/${logProgressPlayer.name}`}
+                historyVersion={snapshot.characterIndexFile}
                 player={currentRosterPlayer(logProgressPlayer, transformedPlayers)} zones={snapshot.zones} isDemo={snapshot.mode === 'demo'}
                 onClose={() => setLogProgressPlayer(undefined)} />
         </Suspense>}

@@ -52,6 +52,14 @@ test('history keeps the best parse per report and encounter without losing older
     assert.equal(summary.change, 29);
 });
 
+test('a confirmed best stays unmarked when a pending score ties it in either order', () => {
+    const pending = { log: 88, cachedToday: true };
+    const confirmed = { log: 88 };
+    assert.equal(summarizeLogSeries([pending, confirmed]).best, confirmed);
+    assert.equal(summarizeLogSeries([confirmed, pending]).best, confirmed);
+    assert.equal(summarizeLogSeries([pending, { log: 70 }]).best, pending);
+});
+
 test('characters, realms, bosses, raids, roles and difficulties are kept separate', () => {
     const reports = [
         report('one', 1000, [

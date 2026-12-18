@@ -23,6 +23,8 @@ const shortDate = (timestamp: number) => new Intl.DateTimeFormat('en-GB', {
 }).format(timestamp);
 const changeLabel = (change: number) => `${change > 0 ? '+' : ''}${change.toFixed(1)} pp`;
 const bossKey = (entry: { zoneId: number; bossId: number }) => JSON.stringify([entry.zoneId, entry.bossId]);
+const scoreText = (entry: PlayerLogEntry) => transformParse(entry.log) + (entry.cachedToday ? '*' : '');
+const scoreHint = (entry: PlayerLogEntry) => entry.cachedToday ? 'This score is not final and may change.' : undefined;
 
 function ProgressChart({ series, selected, onSelect }: {
     series: PlayerLogEntry[]; selected: number; onSelect: (index: number) => void;
@@ -40,13 +42,14 @@ function ProgressChart({ series, selected, onSelect }: {
     const points = series.map(entry => ({
         x: duration ? left + (entry.endTime - first.endTime) / duration * (right - left) : (left + right) / 2,
         y: bottom - entry.log / 100 * (bottom - top),
+        title: [date(entry.endTime), scoreText(entry), entry.reportTitle].join(', ') +
+            (entry.cachedToday ? `\n${scoreHint(entry)}` : ''),
     }));
     const entry = series[selected];
 
     return <section className='legacy-tree-panel log-progress-chart'>
         <header className='wow-chart-heading'>
             <h2>Parse history</h2>
-            <span>{entry.cachedToday ? 'Cached report percentile' : 'Historical percentile'} (0 to 100)</span>
         </header>
         <div className='log-progress-plot' ref={container}>
             <svg viewBox={`0 0 ${width} 202`} role='group' aria-label='Parse percentile over time. Select a point to inspect a report.'>
@@ -67,11 +70,12 @@ function ProgressChart({ series, selected, onSelect }: {
                     className={`log-progress-point ${colorParse(series[index].log)}${index === selected ? ' selected' : ''}`}
                     tabIndex={0} role='button' aria-pressed={index === selected}
                     aria-label={`${date(series[index].endTime)}: ${transformParse(series[index].log)}, ${series[index].reportTitle}`}
+                    aria-description={scoreHint(series[index])}
                     onFocus={() => onSelect(index)} onMouseEnter={() => onSelect(index)}
                     onClick={() => onSelect(index)} onKeyDown={event => {
                         if (event.key === 'Enter' || event.key === ' ') { onSelect(index); event.preventDefault(); }
                     }}>
-                    <title>{`${date(series[index].endTime)}, ${transformParse(series[index].log)}, ${series[index].reportTitle}`}</title>
+                    <title>{point.title}</title>
                 </circle>)}
                 <text x={left} y='196' className='log-progress-axis'>{shortDate(first.endTime)}</text>
                 {duration > 0 && <text x={right} y='196' textAnchor='end' className='log-progress-axis'>{shortDate(latest.endTime)}</text>}
@@ -80,7 +84,7 @@ function ProgressChart({ series, selected, onSelect }: {
         <div className='log-progress-inspection' aria-live='polite'>
             <div><span className='log-progress-report-title'>{entry.reportTitle}</span>
                 <time dateTime={new Date(entry.endTime).toISOString()}>{date(entry.endTime)}</time></div>
-            <strong className={colorParse(entry.log)}>{transformParse(entry.log)}</strong>
+            <strong className={colorParse(entry.log)} title={scoreHint(entry)}>{scoreText(entry)}</strong>
         </div>
     </section>;
 }
@@ -88,14 +92,12 @@ function ProgressChart({ series, selected, onSelect }: {
 function ProgressSeries({ series, player, query, matchingReportCodes }: {
     series: PlayerLogEntry[]; player: PlayerDTO; query: string; matchingReportCodes: Set<string>;
 }) {
-    const [selected, setSelected] = useState(series.length - 1);
+    const [selectedReport, setSelectedReport] = useState<string>();
     const reports = series.map((entry, index) => ({ entry, index }))
         .filter(({ entry }) => matchingReportCodes.has(entry.reportCode));
-    useEffect(() => {
-        if (!query.trim() || matchingReportCodes.size === series.length) return;
-        const match = series.findIndex(entry => matchingReportCodes.has(entry.reportCode));
-        if (match !== -1) setSelected(match);
-    }, [query, series, matchingReportCodes]);
+    const selected = reports.find(({ entry }) => entry.reportCode === selectedReport)?.index ??
+        (reports.length && reports.length < series.length ? reports[0].index : series.length - 1);
+    const setSelected = (index: number) => setSelectedReport(series[index].reportCode);
     const summary = summarizeLogSeries(series);
     if (!summary) return <p role='status' className='log-progress-status'>No parses available for this selection.</p>;
 
@@ -107,7 +109,7 @@ function ProgressSeries({ series, player, query, matchingReportCodes }: {
                 { label: 'Best', entry: summary.best, latest: false },
             ].map(({ label, entry, latest }) => <div key={label}
                 className={`log-progress-summary-stat${latest ? ' log-progress-summary-latest' : ''}`}>
-                <dt>{label}</dt><dd className={colorParse(entry.log)}>{transformParse(entry.log)}</dd>
+                <dt>{label}</dt><dd className={colorParse(entry.log)} title={scoreHint(entry)}>{scoreText(entry)}</dd>
                 <time dateTime={new Date(entry.endTime).toISOString()} title={date(entry.endTime)}>{shortDate(entry.endTime)}</time>
             </div>)}
             <div className='log-progress-summary-stat log-progress-change'>
@@ -129,7 +131,8 @@ function ProgressSeries({ series, player, query, matchingReportCodes }: {
                     return <button key={entry.reportCode} type='button'
                         className={`legacy-challenge-card log-progress-report${selected === index ? ' selected' : ''}`}
                         aria-pressed={selected === index} onClick={() => setSelected(index)}
-                        aria-label={`Inspect ${entry.reportTitle}, ${date(entry.endTime)}, parse ${transformParse(entry.log)}`}>
+                        aria-label={`Inspect ${entry.reportTitle}, ${date(entry.endTime)}, parse ${transformParse(entry.log)}`}
+                        aria-description={scoreHint(entry)}>
                         <span className='log-progress-report-meta'>
                             <time dateTime={new Date(entry.endTime).toISOString()}>{date(entry.endTime)}</time>
                             <span className={change === undefined ? '' : change > 0 ? 'log-progress-gain' : change < 0 ? 'log-progress-loss' : ''}>
@@ -137,7 +140,7 @@ function ProgressSeries({ series, player, query, matchingReportCodes }: {
                             </span>
                         </span>
                         <ChartBar characterClass={player.class} label={entry.reportTitle} value={entry.log} max={100}
-                            displayValue={transformParse(entry.log)} valueLabel='parse percentile' />
+                            displayValue={scoreText(entry)} valueLabel='parse percentile' valueTitle={scoreHint(entry)} />
                     </button>;
                 })}
                 {!reports.length && <p role='status' className='wow-chart-empty'>No raid nights match this search for the selected role and difficulty.</p>}
@@ -219,8 +222,8 @@ function ProgressHistory({ history, zones, player, query, onBossChanged }: {
     </div>;
 }
 
-export function LogProgressDialog({ player, zones, isDemo, onClose }: {
-    player: PlayerDTO; zones: ZoneDTO[]; isDemo: boolean; onClose: () => void;
+export function LogProgressDialog({ player, zones, historyVersion, isDemo, onClose }: {
+    player: PlayerDTO; zones: ZoneDTO[]; historyVersion: string; isDemo: boolean; onClose: () => void;
 }) {
     const [history, setHistory] = useState<PlayerLogEntry[]>();
     const [failed, setFailed] = useState(false);
@@ -234,15 +237,18 @@ export function LogProgressDialog({ player, zones, isDemo, onClose }: {
 
     useEffect(() => {
         let active = true;
-        setHistory(undefined);
         setFailed(false);
         void readData<PlayerLogEntry[]>(`/logHistory/${player.realm}/${player.name}`)
             .then(history => {
                 if (!Array.isArray(history)) throw new Error('Missing log history');
                 if (active) setHistory(history);
-            }).catch(() => { if (active) setFailed(true); });
+            }).catch(() => {
+                if (!active) return;
+                setHistory(undefined);
+                setFailed(true);
+            });
         return () => { active = false; };
-    }, [player.realm, player.name, attempt]);
+    }, [player.realm, player.name, historyVersion, attempt]);
 
     useEffect(() => {
         const previousFocus = document.activeElement as HTMLElement | null;

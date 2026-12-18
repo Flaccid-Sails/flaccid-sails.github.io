@@ -4,4 +4,5 @@ export interface LogsBossDTO {
     healer?: number;
     dps?: number;
     tank?: number;
+    provisional?: Partial<Record<'healer' | 'dps' | 'tank', boolean>>;
 }

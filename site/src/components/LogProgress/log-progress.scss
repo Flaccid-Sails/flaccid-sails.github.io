@@ -422,7 +422,7 @@
     }
 
     .wow-chart-row {
-        grid-template-columns: minmax(0, 1fr) minmax(70px, 1fr) 34px;
+        grid-template-columns: minmax(0, 1fr) minmax(70px, 1fr) 44px;
         gap: 10px;
         padding-inline: 0;
     }
@@ -600,7 +600,7 @@
     }
 
     .log-progress-report .wow-chart-row {
-        grid-template-columns: minmax(0, 1fr) minmax(60px, .65fr) 30px;
+        grid-template-columns: minmax(0, 1fr) minmax(60px, .65fr) 44px;
         gap: 6px;
     }
 
