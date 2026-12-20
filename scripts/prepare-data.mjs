@@ -1,4 +1,5 @@
-import { readFile, rename, writeFile } from 'node:fs/promises';
+import { cp, readFile, rename, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { meetsRosterLevel } from './collection-policy.mjs';
 import { rankedGearScores } from './ranked-gear-score.mjs';
 import { recordEquipment } from './gear-history.mjs';
@@ -7,6 +8,10 @@ import { readGearArchive } from './gear-archive.mjs';
 const directory = 'site/public/data/';
 const snapshotPath = directory + 'snapshot.json';
 const characterFile = /^characters\/[a-f0-9]{64}\.json$/;
+
+const icons = '../site-assets/v1/icons/consumables';
+if (!process.env.ARTWORK_BASE_URL && existsSync(icons))
+    await cp(icons, 'site/public/icons/consumables', { recursive: true });
 
 async function prepareRoster(snapshot) {
     if (!snapshot.players?.length || !snapshot.characterIndexFile) return;

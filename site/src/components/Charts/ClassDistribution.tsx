@@ -13,7 +13,7 @@ interface Props {
 }
 
 export function ClassDistribution({ players, maxLevel }: Props) {
-    const [filter, setFilter] = useState<Filter>('ALL');
+    const [filter, setFilter] = useState<Filter>('MAX LEVEL');
     const filteredPlayers = useMemo(() => players.filter(player => {
         if (filter === 'MAX LEVEL') return player.level === maxLevel;
         return true;

@@ -1,5 +1,6 @@
 export function itemIcon(name: string) {
-    return `${import.meta.env.VITE_ARTWORK_BASE_URL}icons/${name}.webp`;
+    const root = name.startsWith('consumables/') ? import.meta.env.VITE_CONSUMABLE_BASE_URL : import.meta.env.VITE_ARTWORK_BASE_URL;
+    return `${root}icons/${name}.webp`;
 }
 
 export function imageUrl(path = '') {

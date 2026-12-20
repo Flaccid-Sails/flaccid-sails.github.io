@@ -6,7 +6,7 @@ type Events = {
     'OPEN_TALENTS': [];
     'OPEN_CHARACTER_DIALOG': [PlayerDTO];
     'OPEN_SPECIALIZATIONS_DIALOG': [PlayerDTO];
-    'OPEN_LOG_PROGRESS': [PlayerDTO];
+    'OPEN_RAID_PROGRESS': [PlayerDTO, string?];
     'HOVER_ELEMENT': [DOMRect, 'LEFT' | 'RIGHT' | 'DOWN' | 'UP', () => ReactNode, boolean, boolean];
     'CLOSE_POPUPS': [];
     'CHANGE_THEME': [Theme];

@@ -174,3 +174,196 @@
     font-size: 13px;
     cursor: var(--wow-cursor), pointer;
 }
+.raid-consumables {
+    min-width: 0;
+    container-type: inline-size;
+
+    .raid-recap-awards {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    abbr {
+        display: none;
+        text-decoration: none;
+    }
+
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        color: var(--raid-text);
+        font-size: 15px;
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+    }
+
+    th, td {
+        padding: 5px;
+        font-weight: normal;
+    }
+
+    thead {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        background: #1c120a;
+        color: var(--raid-gold);
+        border-bottom: 1px solid #856239;
+    }
+
+    th:first-child {
+        width: 30%;
+        text-align: left;
+    }
+
+    tbody tr:nth-child(odd) {
+        background: #ad823510;
+    }
+
+    tbody tr:hover {
+        background: #be862827;
+    }
+
+    button {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        border: 0;
+        background: transparent;
+        font: inherit;
+        color: inherit;
+        text-align: inherit;
+        cursor: var(--wow-cursor), pointer;
+    }
+
+    th[aria-sort] button {
+        color: #fff3da;
+        text-decoration: underline;
+        text-underline-offset: 4px;
+    }
+
+    tbody img {
+        width: 23px;
+        height: 23px;
+    }
+
+    tbody button {
+        cursor: var(--flight-cursor), pointer;
+        overflow-wrap: anywhere;
+    }
+
+    button * {
+        cursor: inherit;
+    }
+
+    button:hover {
+        text-decoration: underline;
+    }
+
+    :is(button, select):focus-visible {
+        outline: 1px solid #ffe6a2;
+    }
+}
+
+.raid-consumables-tools {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 10px 0 4px;
+    color: var(--raid-muted);
+    font-size: 13px;
+
+    .raid-consumables-picker {
+        position: relative;
+        max-width: 100%;
+
+        &::after {
+            position: absolute;
+            inset: 0 7px 0 auto;
+            width: 20px;
+            background: url("/assets/gear-guide/arrow.webp") center / contain no-repeat;
+            content: "";
+            pointer-events: none;
+        }
+    }
+
+    select {
+        max-width: 100%;
+        padding: 6px 24px 6px 4px;
+        min-height: 34px;
+        appearance: none;
+        border: solid transparent;
+        border-width: 0 7px;
+        border-image: url("/assets/gear-guide/picker.webp") 0 16 fill / 0 7px stretch;
+        background: #191108;
+        font: inherit;
+        color: var(--raid-gold);
+        cursor: var(--wow-cursor), pointer;
+    }
+}
+
+@container (820px <= width < 1040px) {
+    .raid-consumables .raid-recap-award h4 {
+        min-height: 2lh;
+        text-wrap: balance;
+    }
+}
+
+@container (width < 820px) {
+    .raid-consumables .raid-recap-awards {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@container (width < 520px) {
+    .raid-consumables {
+        .raid-recap-awards {
+            grid-template-columns: minmax(0, 1fr);
+        }
+
+        table, td a {
+            font-size: 13px;
+        }
+
+        th, td {
+            padding: 6px 1px;
+        }
+
+        td svg, thead th:last-child span {
+            display: none;
+        }
+
+        abbr {
+            display: inline;
+        }
+    }
+}
+
+@container (width < 440px) {
+    .raid-consumables {
+        table, thead, tbody {
+            display: block;
+        }
+
+        thead th:first-child {
+            display: none;
+        }
+
+        tr {
+            display: grid;
+            grid-template-columns: .9fr .9fr 1.1fr 1.25fr 1.2fr 1fr;
+        }
+
+        tbody th:first-child {
+            grid-column: 1 / -1;
+            width: 100%;
+            padding-bottom: 0;
+            font-size: 15px;
+        }
+
+        thead {
+            font-size: clamp(10px, 5cqi, 13px);
+        }
+    }
+}

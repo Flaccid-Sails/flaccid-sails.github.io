@@ -1,5 +1,6 @@
 import { guildMemberLookup } from './guild-raid-logs.mjs';
 import { summarizeRaidRecap } from './raid-recap.mjs';
+import { collectConsumables } from './raid-consumables.mjs';
 import { profilePercentiles } from './warcraft-logs-percentiles.mjs';
 import { isQuotaError, WarcraftLogsQuotaError } from './warcraft-logs-quota.mjs';
 
@@ -12,8 +13,8 @@ const reportList = `query RaidReports($guild: Int!) {
 }`;
 const reportFights = `query RaidFights($code: String!) {
     reportData { report(code: $code) {
-        title region { compactName }
-        masterData { actors(type: "Player") { id name server } }
+        title revision segments region { compactName }
+        masterData { actors(type: "Player") { id name server } abilities { gameID name } }
         fights { id encounterID name difficulty startTime endTime inProgress kill bossPercentage friendlyPlayers }
     }}
 }`;
@@ -105,8 +106,10 @@ export async function collectRaidRecap(environment, fetch = globalThis.fetch, pl
     const publicReports = new Map(reports.data.filter(({ visibility, zone }) =>
         visibility === 'public' && (!zoneIds.size || zoneIds.has(zone?.id))).map(report => [report.code, report]));
     const findMember = guildMemberLookup(players, environment.BLIZZARD_REGION ?? 'eu');
-    const percentiles = profilePercentiles(previous?.guild === guild ? previous.reports : [], findMember, profileProgress);
+    const savedReports = previous?.guild === guild ? previous.reports : [];
+    const percentiles = profilePercentiles(savedReports, findMember, profileProgress);
     const collected = [];
+    const consumableInputs = [];
     for (const [code, { startTime, endTime, zone }] of publicReports) {
         const { report } = await graphql(reportFights, { code });
         if (!report) throw new Error('Warcraft Logs report became unavailable.');
@@ -116,7 +119,8 @@ export async function collectRaidRecap(environment, fetch = globalThis.fetch, pl
         const kills = fights.filter(fight => fight.kill);
         const actors = new Map(report.masterData.actors.map(actor => {
             const member = findMember(actor.name, actor.server, report.region?.compactName);
-            return [actor.id, { ...actor, name: member?.name ?? actor.name, guildMember: Boolean(member) }];
+            return [actor.id, { ...actor, name: member?.name ?? actor.name, guildMember: Boolean(member),
+                memberKey: member && `${member.realm}/${member.name}` }];
         }));
         const pulls = fights.map(fight => ({
             id: fight.id, encounterId: fight.encounterID, name: fight.name,
@@ -125,6 +129,8 @@ export async function collectRaidRecap(environment, fetch = globalThis.fetch, pl
             players: (fight.friendlyPlayers ?? []).map(id => actors.get(id)).filter(Boolean),
             deaths: [], utility: [],
         }));
+        consumableInputs.push({ code, actors, fights, revision: report.revision, segments: report.segments,
+            abilities: report.masterData.abilities, encounters: pulls });
         const end = Math.max(...fights.map(fight => fight.endTime));
         let start = Math.min(...fights.map(fight => fight.startTime));
         const seenEvents = new Set();
@@ -170,8 +176,10 @@ export async function collectRaidRecap(environment, fetch = globalThis.fetch, pl
         });
     }
     await percentiles.resolve(graphql, onProgress);
+    const consumables = await collectConsumables(consumableInputs, savedReports, graphql);
     const raidReports = collected.map(({ pulls, ...report }) => ({
         ...report, pulls: pulls.length, kills: pulls.filter(pull => pull.kill).length,
+        ...(consumables.has(report.code) && { consumables: consumables.get(report.code) }),
     })).sort((a, b) => b.startTime - a.startTime || a.code.localeCompare(b.code));
     return { ...summarizeRaidRecap(collected, actor => actor.guildMember), guild, reports: raidReports };
 }

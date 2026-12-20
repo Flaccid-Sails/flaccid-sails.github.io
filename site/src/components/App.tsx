@@ -27,7 +27,7 @@ export function App() {
     const [snapshot, setSnapshot] = useState<Snapshot>();
     const [theme, setTheme] = useState<Theme>('HORDE');
     const [requestFailed, setRequestFailed] = useState(false);
-    const [logProgressPlayer, setLogProgressPlayer] = useState<PlayerDTO>();
+    const [raidProgress, setRaidProgress] = useState<{ player: PlayerDTO; reportCode?: string }>();
     const parameters = snapshot?.parameters ?? {};
     const transformedPlayers = useMemo(() => snapshot?.players.map(player => ({
         ...player,
@@ -62,9 +62,9 @@ export function App() {
         });
     }, []);
 
-    useEffect(() => EventEmitter.subscribe('OPEN_LOG_PROGRESS', player => {
+    useEffect(() => EventEmitter.subscribe('OPEN_RAID_PROGRESS', (player, reportCode) => {
         EventEmitter.emit('CLOSE_POPUPS');
-        setLogProgressPlayer(player);
+        setRaidProgress({ player, reportCode });
     }), []);
 
     const color = useMemo(() => {
@@ -133,11 +133,11 @@ export function App() {
         <JoinInfo theme={theme} color={color} />
         <CharacterDialog players={transformedPlayers} />
         <SpecializationsDialog players={snapshot?.players} />
-        {logProgressPlayer && snapshot && <Suspense fallback={null}>
-            <LogProgressDialog key={`${logProgressPlayer.realm}/${logProgressPlayer.name}`}
-                historyVersion={snapshot.characterIndexFile}
-                player={currentRosterPlayer(logProgressPlayer, transformedPlayers)} zones={snapshot.zones} isDemo={snapshot.mode === 'demo'}
-                onClose={() => setLogProgressPlayer(undefined)} />
+        {raidProgress && snapshot && <Suspense fallback={null}>
+            <LogProgressDialog key={`${raidProgress.player.realm}/${raidProgress.player.name}`}
+                historyVersion={snapshot.characterIndexFile} initialReport={raidProgress.reportCode}
+                player={currentRosterPlayer(raidProgress.player, transformedPlayers)} zones={snapshot.zones} isDemo={snapshot.mode === 'demo'}
+                onClose={() => setRaidProgress(undefined)} />
         </Suspense>}
         <Popups />
     </>;

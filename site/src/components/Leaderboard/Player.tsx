@@ -30,7 +30,7 @@ export function Player({ player, maxLevel, sortedCriteria, zones, logsAvailable 
     const showProgress = player.level === maxLevel && player.difficulty !== undefined && player.difficulty !== -1 && scores.length > 0;
     const canViewEquipment = player.equipmentAvailable ?? player.level === maxLevel;
     const canViewTalents = player.talentsAvailable ?? player.level === 60;
-    const canViewLogs = logsAvailable && player.level === maxLevel && scores.length > 0;
+    const canViewLogs = player.hasRaidHistory || (logsAvailable && player.level === maxLevel && scores.length > 0);
 
     const openPlayerCharacter = (): void => {
         if (!canViewEquipment) return;
@@ -85,8 +85,8 @@ export function Player({ player, maxLevel, sortedCriteria, zones, logsAvailable 
                             title='Check talents' onClick={openPlayerTalents}
                             aria-label={`View ${player.name}'s talents`} />}
                         {canViewLogs && <button type='button' className='player-action player-log-progress-button'
-                            title='Log progress' onClick={() => EventEmitter.emit('OPEN_LOG_PROGRESS', player)}
-                            aria-label={`View ${player.name}'s log progress`} />}
+                            title='Raid progress' onClick={() => EventEmitter.emit('OPEN_RAID_PROGRESS', player)}
+                            aria-label={`View ${player.name}'s raid progress`} />}
                     </div>}
                 </div>
             </div>

@@ -9,6 +9,39 @@ export interface RaidPullReference {
     fightId: number;
 }
 
+interface RaidEncounter {
+    fightId: number;
+    bossId: number;
+    name: string;
+    kill: boolean;
+    startTime: number;
+    duration: number;
+}
+
+interface PullStats {
+    // null means no flask, undefined means no usable combatant snapshot.
+    flask?: string | null;
+    buffs?: string[];
+    // Milliseconds active during this encounter, including mid-fight buffs.
+    elixirUptime?: Record<string, number>;
+    uses: string[];
+    deaths?: number;
+    interrupts?: number;
+    dispels?: number;
+    resurrections?: number;
+}
+
+export type RaidPull = RaidEncounter & PullStats;
+
+export interface RaidNight {
+    reportCode: string;
+    sourceId?: number;
+    title: string;
+    zone?: string;
+    startTime: number;
+    pulls: RaidPull[];
+}
+
 export interface RaidReportSummary {
     code: string;
     title: string;
@@ -16,6 +49,7 @@ export interface RaidReportSummary {
     zoneName?: string;
     pulls: number;
     kills: number;
+    consumables?: { pulls: (RaidEncounter & { players: Record<string, PullStats> })[]; sources?: Record<string, number> };
 }
 
 export interface RaidRecapDetails {

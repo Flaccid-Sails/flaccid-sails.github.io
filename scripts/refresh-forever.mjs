@@ -11,6 +11,7 @@ import { recordEquipment, recordGearScore } from './gear-history.mjs';
 import { openWowheadCache } from './wowhead-cache.mjs';
 import { guildRaidLogs } from './guild-raid-logs.mjs';
 import { collectRaidRecap } from './warcraft-logs-recap.mjs';
+import { raidHistory } from '../site/src/utils/raid-history.ts';
 import { WarcraftLogsQuotaError } from './warcraft-logs-quota.mjs';
 import { rankedGearScores, recordObservedGear } from './ranked-gear-score.mjs';
 import { readGearArchive, removeDepartedGearArchives } from './gear-archive.mjs';
@@ -75,9 +76,12 @@ export async function publishForever(data, catalog, output) {
         };
     }));
     const raid = guildRaidLogs(data.raidRecap?.reports, players, data.guild);
-    for (const [key, profile] of Object.entries(profiles)) profiles[key] = { ...profile, logHistory: raid.history.get(key) ?? [] };
-    for (const [key, logHistory] of raid.history) profiles[key] ??= { logHistory };
-    const sources = Object.keys(raid.logs).length
+    const history = raidHistory(data.raidRecap?.reports ?? [], players);
+    for (const player of players) player.hasRaidHistory = history.has(`${player.realm}/${player.name}`) || undefined;
+    for (const key of new Set([...Object.keys(profiles), ...raid.history.keys(), ...history.keys()])) {
+        profiles[key] = { ...profiles[key], logHistory: raid.history.get(key) ?? [], raidHistory: history.get(key) };
+    }
+    const sources = Object.keys(raid.logs).length || history.size
         ? { ...data.sources, warcraftLogs: { status: 'available' } } : data.sources;
     const reportIndex = [];
     for (const report of raid.reports) {

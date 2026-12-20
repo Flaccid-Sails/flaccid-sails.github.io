@@ -39,6 +39,8 @@ test('talent commit updates main while preserving source files and unrelated sta
     const parent = git(checkout, 'rev-parse', 'HEAD');
     await writeFile(join(checkout, 'data/talents.json'), '{"checkedAt":"new"}\n');
     await writeFile(join(checkout, 'site/public/icons/new.webp'), 'New icon');
+    await mkdir(join(checkout, 'site/public/icons/consumables'));
+    await writeFile(join(checkout, 'site/public/icons/consumables/flask.webp'), 'Separate artwork repository');
     await writeFile(join(checkout, 'site/public/icons/private.txt'), 'Do not publish');
     await writeFile(join(checkout, 'README.md'), 'Unrelated staged change\n');
     git(checkout, 'add', 'README.md', 'site/public/icons/private.txt');

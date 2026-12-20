@@ -509,6 +509,7 @@ test('raid ingestion discovers Normal raids and skips other difficulties while c
             }
         }),
         report({ report: { fights: [{ ...fight(1, 100, true, 0), difficulty: 10 }] } }),
+        report({ r0: { events: { data: [], nextPageTimestamp: null } } }),
     ];
     const result = await collectRaidRecap({
         WARCRAFT_LOGS_GUILD_ID: '99', WARCRAFT_LOGS_CLIENT_ID: 'fixture-id', WARCRAFT_LOGS_CLIENT_SECRET: 'fixture-secret',
@@ -527,7 +528,8 @@ test('raid ingestion discovers Normal raids and skips other difficulties while c
     }, [{ name: 'First', realm: 'PvE' }, { name: 'Second', realm: 'PvE' }]);
     assert.equal(responses.length, 0);
     const { details, reports, ...highlights } = result;
-    assert.deepEqual(reports, [
+    assert.deepEqual(reports[0].consumables.pulls.map(pull => pull.fightId), [1, 2, 3]);
+    assert.deepEqual(reports.map(({ consumables, ...report }) => report), [
         {
             code: 'a', title: 'New raid', startTime: 123000, endTime: 123350, zoneId: 0, zoneName: undefined,
             pulls: 3, kills: 1, bosses: [{

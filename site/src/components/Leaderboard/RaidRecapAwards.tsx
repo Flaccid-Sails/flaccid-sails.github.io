@@ -1,3 +1,4 @@
+import { pullUrl } from '@src/utils/raid-history';
 import { ReactNode } from 'react';
 import { RaidPullReference, RaidRecapDetails, RaidRecapLeader } from '@src/models/RaidRecap';
 import { itemIcon } from '@src/utils/images';
@@ -36,8 +37,6 @@ export function Award({ icon, label, name, tiedNames, children }: AwardProps) {
 type AwardData = Omit<AwardProps, 'children'> & { detail: string; link?: string };
 type BossTime = RaidPullReference & { duration: number };
 
-export const pullUrl = (pull: RaidPullReference) =>
-    `https://forever.warcraftlogs.com/reports/${encodeURIComponent(pull.reportCode)}#fight=${pull.fightId}`;
 export function awardLeaders(entries: RaidRecapLeader[]) {
     const names = entries.map(leader => leader.name);
     if (names.length <= 2) return { name: names.join(', ') || undefined };
@@ -66,7 +65,7 @@ function countBadge(label: string, icon: string, count: number, detail: string):
     return count > 0 ? { label, icon, name: count.toLocaleString(), detail } : undefined;
 }
 
-export function RaidRecapAwards({ details, demo }: { details: RaidRecapDetails; demo: boolean }) {
+export function RaidRecapAwards({ details, demo, children }: { details: RaidRecapDetails; demo: boolean; children?: ReactNode }) {
     const deathRecord = details.mostDeathsInPull;
     const biggest = details.busiestReport;
     const groups: { name: string; awards: (AwardData | undefined)[] }[] = [
@@ -120,6 +119,7 @@ export function RaidRecapAwards({ details, demo }: { details: RaidRecapDetails; 
         },
     ];
     return <div className='raid-recap-collections'>
+        {children}
         {groups.map(group => {
             const awards = group.awards.filter((award): award is AwardData => Boolean(award));
             if (!awards.length) return null;

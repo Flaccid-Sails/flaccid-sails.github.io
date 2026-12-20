@@ -5,6 +5,7 @@ export interface PlayerApiDTO {
     slug?: string;
     equipmentAvailable?: boolean;
     talentsAvailable?: boolean;
+    hasRaidHistory?: boolean;
     warcraftLogsUrl?: string;
     appearance?: CharacterAppearance;
     characterRender?: string;

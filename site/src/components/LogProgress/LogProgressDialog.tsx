@@ -3,7 +3,9 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { PlayerDTO } from '@src/models/PlayerDTO';
 import type { PlayerLogEntry, LogRole } from '@src/models/PlayerLogEntry';
 import type { ZoneDTO } from '@src/models/ZoneDTO';
-import { readData } from '@src/utils/data';
+import { readCharacterProfile } from '@src/utils/data';
+import type { RaidNight } from '@src/models/RaidRecap';
+import { RaidNights } from './RaidNights';
 import { colorParse, transformParse } from '@src/utils/helpers';
 import { logRoles, searchLogHistory, selectLogSeries, summarizeLogSeries } from '@src/utils/log-progress';
 import { CloseButton } from '../Button/CloseButton';
@@ -222,10 +224,20 @@ function ProgressHistory({ history, zones, player, query, onBossChanged }: {
     </div>;
 }
 
-export function LogProgressDialog({ player, zones, historyVersion, isDemo, onClose }: {
-    player: PlayerDTO; zones: ZoneDTO[]; historyVersion: string; isDemo: boolean; onClose: () => void;
+interface RaidProfile {
+    logHistory: PlayerLogEntry[];
+    raidHistory?: RaidNight[];
+}
+
+export function LogProgressDialog({ player, zones, historyVersion, initialReport, isDemo, onClose }: {
+    player: PlayerDTO; zones: ZoneDTO[]; historyVersion: string; initialReport?: string; isDemo: boolean; onClose: () => void;
 }) {
-    const [history, setHistory] = useState<PlayerLogEntry[]>();
+    const [profile, setProfile] = useState<RaidProfile>();
+    const [showParses, setShowParses] = useState(false);
+    const [report, setReport] = useState(initialReport);
+    const nights = profile?.raidHistory ?? [];
+    const history = profile?.logHistory ?? [];
+    const parses = !nights.length || (showParses && history.length > 0);
     const [failed, setFailed] = useState(false);
     const [attempt, setAttempt] = useState(0);
     const [query, setQuery] = useState('');
@@ -238,15 +250,17 @@ export function LogProgressDialog({ player, zones, historyVersion, isDemo, onClo
     useEffect(() => {
         let active = true;
         setFailed(false);
-        void readData<PlayerLogEntry[]>(`/logHistory/${player.realm}/${player.name}`)
-            .then(history => {
-                if (!Array.isArray(history)) throw new Error('Missing log history');
-                if (active) setHistory(history);
-            }).catch(() => {
-                if (!active) return;
-                setHistory(undefined);
-                setFailed(true);
-            });
+        void readCharacterProfile(player.realm, player.name, (data: RaidProfile) => {
+            if (!Array.isArray(data.logHistory) || (data.raidHistory != null && !Array.isArray(data.raidHistory)))
+                throw new Error('Missing raid history');
+            return data;
+        }).then(data => {
+            if (active) setProfile(data);
+        }).catch(() => {
+            if (!active) return;
+            setProfile(undefined);
+            setFailed(true);
+        });
         return () => { active = false; };
     }, [player.realm, player.name, historyVersion, attempt]);
 
@@ -257,7 +271,8 @@ export function LogProgressDialog({ player, zones, historyVersion, isDemo, onClo
             if (event.key === 'Escape') { close(); event.preventDefault(); }
             if (event.key !== 'Tab') return;
             const controls = Array.from(frame.current!.querySelectorAll<HTMLElement>(
-                'button:not(:disabled), input:not(:disabled), a[href], [tabindex="0"]')).filter(control => !control.closest('[aria-hidden="true"]'));
+                'button:not(:disabled), input:not(:disabled), summary, a[href], [tabindex="0"]'))
+                .filter(control => control.checkVisibility() && !control.closest('[aria-hidden="true"]'));
             const first = controls[0], last = controls[controls.length - 1];
             if (event.shiftKey && document.activeElement === first) { last?.focus(); event.preventDefault(); }
             else if (!event.shiftKey && document.activeElement === last) { first?.focus(); event.preventDefault(); }
@@ -273,12 +288,16 @@ export function LogProgressDialog({ player, zones, historyVersion, isDemo, onClo
         <div className='log-progress-backdrop' onClick={close} />
         <div ref={frame} className='log-progress-window' role='dialog' aria-modal='true' aria-labelledby='log-progress-heading'>
             <WindowFrame player={player} portrait={classPortrait(player.class)} />
-            <h1 id='log-progress-heading' className='wow-window-title'>Log progress</h1>
-            <CloseButton className='wow-window-close' onClick={close} aria-label='Close log progress' />
-            <div className='log-progress-content legacy-challenges-surface' aria-busy={!history && !failed}>
+            <h1 id='log-progress-heading' className='wow-window-title'>Raid progress</h1>
+            <CloseButton className='wow-window-close' onClick={close} aria-label='Close raid progress' />
+            <div className='log-progress-content legacy-challenges-surface' aria-busy={!profile && !failed}>
                 <div className='log-progress-player legacy-challenges-toolbar'>
                     <strong title={isDemo ? 'Sample raid history' : player.realm}
                         style={{ color: `var(--${player.class.toLowerCase().replaceAll(' ', '-')}-color)` }}>{player.name}</strong>
+                    {nights.length > 0 && history.length > 0 && <div className='raid-progress-modes' role='group' aria-label='Raid progress view'>
+                        <Button selected={!parses} onClick={() => setShowParses(false)}>Raid nights</Button>
+                        <Button selected={parses} onClick={() => setShowParses(true)}>Parses</Button>
+                    </div>}
                     <label className='log-progress-search'>
                         <input type='search' aria-label='Search bosses and raid nights' placeholder='Search bosses or raid nights'
                             value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => {
@@ -289,11 +308,13 @@ export function LogProgressDialog({ player, zones, historyVersion, isDemo, onClo
                     </label>
                 </div>
                 <ScrollView ref={scroll} className='log-progress-scroll'>
-                    {!history && <div className='log-progress-status' role='status'>
-                        <p>{failed ? 'Log history is unavailable. Please try again.' : 'Loading log history…'}</p>
+                    {!profile && <div className='log-progress-status' role='status'>
+                        <p>{failed ? 'Raid history is unavailable. Please try again.' : 'Loading raid history…'}</p>
                         {failed && <Button onClick={() => setAttempt(attempt + 1)}>Retry</Button>}
                     </div>}
-                    {history && <ProgressHistory key={`${player.realm}/${player.name}`} history={history} zones={zones} player={player} query={query}
+                    {profile && !parses && <RaidNights nights={nights} query={query} selected={report} onSelect={setReport}
+                        onChange={scrollToSummary} />}
+                    {profile && parses && <ProgressHistory key={`${player.realm}/${player.name}`} history={history} zones={zones} player={player} query={query}
                         onBossChanged={scrollToSummary} />}
                 </ScrollView>
             </div>

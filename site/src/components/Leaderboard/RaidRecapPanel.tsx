@@ -1,11 +1,13 @@
+import { pullUrl } from '@src/utils/raid-history';
 import { useEffect, useState } from 'react';
 import { RaidRecap } from '@src/models/RaidRecap';
 import { Snapshot } from '@src/models/Snapshot';
 import { loadRaidRecap } from '@src/utils/data';
 import './raid-recap.scss';
 
-import { Award, awardLeaders, pullUrl, RaidIcon, RaidRecapAwards } from './RaidRecapAwards';
+import { Award, awardLeaders, RaidIcon, RaidRecapAwards } from './RaidRecapAwards';
 import { ReportLinkIcon } from './ReportLinkIcon';
+import { RaidConsumables } from './RaidConsumables';
 
 export function RaidRecapPanel({ snapshot }: { snapshot: Snapshot }) {
     const [result, setResult] = useState<{ file: string; recap?: RaidRecap }>();
@@ -58,7 +60,9 @@ export function RaidRecapPanel({ snapshot }: { snapshot: Snapshot }) {
                         target='_blank' rel='noreferrer'>View pull<ReportLinkIcon /></a></>}
                 </> : 'No boss health recorded'}
             </Award>
-        </ul>{recap.details && <RaidRecapAwards details={recap.details} demo={demo} />}</> : <p className='raid-recap-empty' role='status'>
+        </ul>{recap.details && <RaidRecapAwards details={recap.details} demo={demo}>
+            {recap.reports && !demo && <RaidConsumables reports={recap.reports} players={snapshot.players} />}
+        </RaidRecapAwards>}</> : <p className='raid-recap-empty' role='status'>
             {!file ? 'Raid statistics will appear here once the guild’s public raid logs are connected.'
                 : result?.file !== file ? 'Loading raid recap…'
                     : recap ? 'No raid boss pulls in the latest public guild reports.' : 'The raid recap is temporarily unavailable.'}

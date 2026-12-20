@@ -11,3 +11,4 @@ site/public/data/
 .env
 .env.*
 !.env.example
+site/public/icons/consumables/

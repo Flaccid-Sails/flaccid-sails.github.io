@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { defineConfig, type UserConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath, URL } from 'node:url';
@@ -7,6 +8,8 @@ import type { EquipmentDTO } from './src/models/EquipmentDTO.ts';
 const base = process.env.SITE_BASE_PATH || '/';
 const artworkBase = process.env.ARTWORK_BASE_URL;
 const snapshotDirectory = new URL('./public/data/', import.meta.url);
+const consumableBase = artworkBase || (existsSync(new URL('./public/icons/consumables/', import.meta.url))
+    ? base : 'https://flaccid-sails.github.io/site-assets/v1/');
 
 type ObservedTooltip = Pick<EquipmentDTO, 'name' | 'stats' | 'spells'>;
 
@@ -40,6 +43,7 @@ export default defineConfig(async (): Promise<UserConfig> => ({
     base,
     define: {
         'import.meta.env.VITE_ARTWORK_BASE_URL': JSON.stringify(artworkBase || base),
+        'import.meta.env.VITE_CONSUMABLE_BASE_URL': JSON.stringify(consumableBase),
         __OBSERVED_ITEM_TOOLTIPS__: JSON.stringify(await readObservedTooltips()),
     },
     experimental: {

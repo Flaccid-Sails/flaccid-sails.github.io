@@ -1,0 +1,298 @@
+.raid-progress-modes {
+    display: flex;
+    gap: 4px;
+    margin-inline: 8px;
+    font-size: 14px;
+
+    .is-selected {
+        color: #ffda7a;
+    }
+}
+
+.raid-night-choice {
+    min-height: 54px;
+    padding-inline: 7px;
+    text-shadow: 1px 1px 2px #000;
+
+    img {
+        width: 32px;
+        height: 32px;
+    }
+
+    small {
+        display: block;
+        margin-top: 3px;
+        font-size: 12px;
+        color: #cfb78e;
+    }
+}
+
+.raid-night {
+    .log-progress-summary {
+        margin-bottom: 8px;
+    }
+
+    .log-progress-summary-stat dd {
+        color: #ffda7a;
+    }
+
+    .log-progress-encounter {
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 10px;
+    }
+
+    a {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 14px;
+        color: #f3cb80;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+    }
+
+    :is(summary, a):focus-visible {
+        outline: 1px solid #ffe6a2;
+        outline-offset: -1px;
+    }
+}
+
+.raid-utility {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-evenly;
+    gap: 7px 14px;
+    margin: 0 0 10px;
+    padding: 6px 4px;
+    font-size: 14px;
+    color: #dcc8a4;
+    background: linear-gradient(90deg, transparent, #0b0705ba 15% 85%, transparent);
+
+    div, dt {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    img {
+        width: 21px;
+        height: 21px;
+        border: 1px solid #94754e;
+        border-radius: 3px;
+    }
+
+    dd {
+        color: #fff3da;
+    }
+}
+
+.raid-items {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+}
+
+.raid-item-list {
+    padding: 5px 0 0;
+    margin: 0;
+    list-style: none;
+
+    li {
+        display: grid;
+        grid-template-columns: 29px minmax(0, 1fr) auto;
+        gap: 7px;
+        align-items: center;
+        padding: 3px 4px;
+        color: #f0dfc0;
+        font-size: 14px;
+        text-shadow: 1px 1px 2px #000;
+        overflow-wrap: anywhere;
+    }
+
+    li:nth-child(odd) {
+        background: #aa854410;
+    }
+
+    img {
+        width: 29px;
+        height: 29px;
+        object-fit: cover;
+        border: 1px solid #997447;
+        border-radius: 4px;
+        box-shadow: 0 1px 2px #000;
+    }
+
+    strong {
+        color: #ffda7a;
+        font-weight: normal;
+    }
+}
+
+.raid-item-empty {
+    padding: 12px 4px;
+    color: #c1ad87;
+    font-size: 14px;
+}
+
+.raid-attempts {
+    margin-top: 17px;
+
+    >header {
+        flex-wrap: wrap;
+    }
+}
+
+.raid-attempt {
+    font-size: 14px;
+    color: #e7d0ac;
+    border-bottom: 1px solid #84643e7a;
+
+    summary {
+        display: grid;
+        grid-template-columns: 32px minmax(0, 1fr) 12% 16% 12% 20px;
+        align-items: center;
+        gap: 5px;
+        padding: 6px;
+        list-style: none;
+        cursor: var(--wow-cursor), pointer;
+    }
+
+    summary::-webkit-details-marker {
+        display: none;
+    }
+
+    summary::after {
+        content: "";
+        width: 20px;
+        height: 20px;
+        background: url('/assets/gear-guide/arrow.webp') center / contain no-repeat;
+    }
+
+    &[open] summary::after {
+        background-image: url('/assets/gear-guide/arrow-open.webp');
+    }
+
+    summary:hover, &[open] summary {
+        background: #be862827;
+    }
+
+    summary img {
+        width: 30px;
+        height: 30px;
+    }
+
+    small {
+        display: block;
+        margin-top: 2px;
+        color: #c8b28e;
+    }
+
+    .raid-items {
+        margin-block: 6px;
+        align-items: start;
+    }
+
+    >a {
+        margin: 0 8px 10px;
+    }
+}
+
+@media (width < 940px) {
+    .raid-items {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .raid-night .log-progress-summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (width < 760px) {
+    .log-progress-player:has(.raid-progress-modes) {
+        align-items: center;
+        gap: 6px;
+    }
+
+    .raid-progress-modes {
+        margin-inline: 0;
+        font-size: 13px;
+
+        .forever-button {
+            border-inline-width: 13px;
+            border-image-width: 0 13px;
+        }
+    }
+
+    .raid-utility {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        font-size: 12px;
+        gap: 6px;
+
+        div, dt {
+            gap: 3px;
+        }
+    }
+
+    .raid-attempt summary {
+        grid-template-columns: 30px auto auto 1fr 20px;
+        gap: 5px 9px;
+        font-size: 13px;
+        padding: 7px 2px;
+
+        img, &::after {
+            grid-row: 1 / 3;
+        }
+
+        &::after {
+            grid-column: -2;
+        }
+    }
+
+    .raid-attempt-title {
+        grid-column: 2 / -2;
+    }
+}
+
+.raid-elixirs {
+    grid-column: 1 / -1;
+    --count-width: clamp(62px, 10vw, 105px);
+
+    h2 a {
+        padding-inline: 5px;
+        vertical-align: middle;
+    }
+
+    .wow-chart-heading {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) repeat(2, var(--count-width));
+    }
+
+    .raid-item-list li {
+        grid-template-columns: 29px minmax(0, 1fr) repeat(2, var(--count-width));
+    }
+
+    .wow-chart-heading span, strong {
+        text-align: right;
+    }
+
+    @media (width < 440px) {
+        --count-width: 52px;
+
+        .wow-chart-heading, .raid-item-list li {
+            column-gap: 3px;
+            padding-inline: 0;
+        }
+
+        .raid-item-list li {
+            grid-template-columns: 23px minmax(0, 1fr) repeat(2, var(--count-width));
+            font-size: 13px;
+        }
+
+        .raid-item-list img {
+            width: 23px;
+            height: 23px;
+        }
+    }
+}
