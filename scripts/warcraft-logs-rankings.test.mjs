@@ -15,18 +15,19 @@ const roster = names => names.map(name => ({ name, realm: 'PvE' }));
 const range = n => Array.from({ length: n }, (_, i) => i + 1);
 
 function fixture(raids, { locked = true, failProfiles = false, rejectAt } = {}) {
-    const queries = [], profiles = [], messages = [];
+    const queries = [], profiles = [], messages = [], requested = [];
     const response = data => Response.json({ data });
     const fetch = async (url, init) => {
         if (url.endsWith('oauth/token')) return Response.json({ access_token: 'fixture' });
         const { query, variables } = JSON.parse(init.body);
         queries.push(query);
+        for (const [key, value] of Object.entries(variables)) if (/^code\d*$/.test(key)) requested.push(value);
         if (queries.length === rejectAt) return new Response(null, { status: 429 });
         if (query.includes('query RaidReports')) return response({
             reportData: {
                 reports: {
-                    data: raids.map(({ zone, code, startTime = 100 }) =>
-                        ({ code, zone: { id: zone }, visibility: 'public', startTime, endTime: startTime + 9900 }))
+                    data: raids.map(({ zone, code, visibility = 'public', startTime = 100 }) =>
+                        ({ code, zone: { id: zone }, visibility, startTime, endTime: startTime + 9900 }))
                 }
             }
         });
@@ -48,13 +49,22 @@ function fixture(raids, { locked = true, failProfiles = false, rejectAt } = {}) 
             }
             return response({ characterData });
         }
-        const { bosses, players } = raids.find(r => r.code === variables.code);
+        if (query.includes('query RaidConsumables')) {
+            const reportData = {};
+            for (const i of [0, 1]) {
+                const raid = raids.find(r => r.code === variables['code' + i]);
+                if (raid) reportData['r' + i] = { events: { data: raid.consumables ?? [] } };
+            }
+            return response({ reportData });
+        }
+        const { bosses, players, actors = [], events = [] } = raids.find(r => r.code === variables.code);
         if (query.includes('query RaidFights')) return response({
             reportData: {
                 report: {
-                    masterData: { actors: [] }, region: { compactName: 'EU' },
+                    masterData: { actors }, revision: 1, region: { compactName: 'EU' },
                     fights: bosses.map(({ boss }, i) => ({
                         id: i + 1, encounterID: boss, name: 'Boss ' + boss,
+                        friendlyPlayers: actors.map(actor => actor.id),
                         kill: true, difficulty: 3, startTime: 100 * i, endTime: 100 * i + 80
                     })),
                 }
@@ -63,7 +73,7 @@ function fixture(raids, { locked = true, failProfiles = false, rejectAt } = {}) 
         if (query.includes('query RaidEvents')) return response({
             reportData: {
                 report: {
-                    events: { data: [], nextPageTimestamp: null },
+                    events: { data: events, nextPageTimestamp: null },
                 }
             }
         });
@@ -86,7 +96,7 @@ function fixture(raids, { locked = true, failProfiles = false, rejectAt } = {}) 
         return response({ reportData: { report } });
     };
     return {
-        queries, profiles, messages, fetch,
+        queries, profiles, messages, requested, fetch,
         run: (members, previous, progress) => collectRaidRecap(env, fetch, members, previous, message => messages.push(message), progress),
     };
 }
@@ -106,6 +116,85 @@ const raids = [
         ]
     },
 ];
+
+test('only five uploads are queried while older parses, attendance, consumables and awards survive publication', async t => {
+    const players = roster([light.name, 'Crew']);
+    const crew = { id: 2, name: 'Crew', server: 'Normal' };
+    const uploads = range(7).reverse().map(n => ({
+        code: 'raid' + n, startTime: n * 10000, zone: 3001, players: [], actors: [crew],
+        bosses: [{ boss: 1, today: 70, historical: 69 }],
+        events: [{ type: 'interrupt', timestamp: 5, sourceID: 2 }],
+    }));
+    const first = uploads.at(-1);
+    first.zone = 3002;
+    first.actors.push({ id: 1, name: light.name, server: 'Normal' });
+    first.players = [light];
+    first.bosses = [{ boss: 2, today: 93, historical: 92, percent: 92.4 }];
+    first.events.push(
+        { type: 'death', timestamp: 10, targetID: 1 },
+        { type: 'resurrect', timestamp: 11, sourceID: 2, targetID: 1 },
+        { type: 'death', timestamp: 15, targetID: 2 },
+    );
+    first.consumables = [{ type: 'cast', timestamp: 5, sourceID: 1, abilityGameID: 27869 }];
+    const saved = await fixture(uploads.slice(2), { locked: false }).run(players);
+    const json = data => JSON.parse(JSON.stringify(data));
+    const sixth = fixture(uploads.slice(1, 6));
+    const rotated = await sixth.run(players, json(saved));
+    assert.deepEqual([...new Set(sixth.requested)], ['raid6', 'raid5', 'raid4', 'raid3', 'raid2']);
+    assert.deepEqual(sixth.profiles, []);
+    assert.deepEqual(rotated.reports.at(-1), json(saved.reports.at(-1)));
+    const latest = fixture(uploads.slice(0, 5));
+    const recap = await latest.run(players, json(rotated));
+    assert.deepEqual([...new Set(latest.requested)], ['raid7', 'raid6', 'raid5', 'raid4', 'raid3']);
+    assert.deepEqual(latest.profiles, []);
+    assert.deepEqual(recap.reports.map(r => r.code), uploads.map(r => r.code));
+    assert.deepEqual([recap.reportCount, recap.pulls, recap.kills], [7, 7, 7]);
+    assert.deepEqual(recap.details.reportsPerPlayer, [{ name: 'Crew', count: 7 }]);
+    assert.deepEqual(recap.details.interrupts, [{ name: 'Crew', count: 7 }]);
+    assert.deepEqual(recap.firstDeaths, [{ name: light.name, count: 1 }]);
+    assert.deepEqual(recap.details.receivedResurrections, [{ name: light.name, count: 1 }]);
+    assert.deepEqual(json(await latest.run(players, json(recap))), json(recap));
+
+    const directory = await mkdtemp(join(tmpdir(), 'raid-archive-'));
+    t.after(() => rm(directory, { recursive: true, force: true }));
+    const snapshot = await publishForever({ guild, players, profiles: {}, raidRecap: recap }, {}, directory);
+    const read = async file => JSON.parse(await readFile(join(directory, file)));
+    assert.equal((await read(snapshot.reportIndexFile)).length, 7);
+    assert.equal(snapshot.logs['pve-Light Shaft'].healer, 92.4);
+    assert.equal((await read(snapshot.dashboardFile)).find(b => b.id === 2).healers[0].log, 92);
+    const index = await read(snapshot.characterIndexFile);
+    const profile = await read(index['PvE/Light Shaft']);
+    assert.equal(profile.logHistory[0].reportCode, first.code);
+    assert.deepEqual(profile.raidHistory[0].pulls[0].uses, ['Dark Rune']);
+    assert.equal((await read(index['PvE/Crew'])).raidHistory.length, 7);
+
+    const changed = await latest.run(roster(['Crew']), json(recap));
+    assert.deepEqual(changed.firstDeaths, [{ name: 'Crew', count: 1 }]);
+    assert.deepEqual(changed.details.receivedResurrections, []);
+    assert.equal(changed.details.totalDeaths, 1);
+    assert.ok(!latest.requested.includes(first.code));
+});
+
+test('an upload displaces older reports, but a removed, private or ineligible recent report is dropped', async () => {
+    const uploads = range(7).reverse().map(n => ({
+        ...raids[1], code: 'r' + n, startTime: n === 1 ? 90000 : n * 1000,
+    }));
+    const before = await fixture(uploads.slice(2)).run(members);
+    const after = await fixture(uploads.slice(0, 5)).run(members, before);
+    assert.deepEqual(after.uploadOrder, ['r7', 'r6', 'r5', 'r4', 'r3', 'r2', 'r1']);
+    assert.equal(after.reports[0].code, 'r1', 'display order uses raid dates');
+    const recent = [uploads[0], { ...uploads[1], visibility: 'private' }, { ...uploads[2], bosses: [] },
+        uploads[3], uploads[5]];
+    const api = fixture(recent);
+    const revised = await api.run(members, after);
+    assert.deepEqual(revised.uploadOrder, ['r7', 'r4', 'r2', 'r1']);
+    assert.deepEqual([...new Set(api.requested)], ['r7', 'r5', 'r4', 'r2']);
+    assert.equal(revised.pulls, 4);
+    assert.equal((await fixture([]).run(members, revised)).reportCount, 0);
+    assert.equal((await fixture(recent).run(members, { ...after, guild: 100 })).reportCount, 3);
+    const filtered = await collectRaidRecap({ ...env, WARCRAFT_LOGS_ZONE_IDS: '3002' }, fixture(recent).fetch, members, after);
+    assert.deepEqual(filtered.reports, []);
+});
 
 test('Light Shaft has historical guild scores and one combined precise average, while reports keep Today', async () => {
     const api = fixture(raids);

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -292,6 +293,63 @@ test('a fresh empty guild roster is a valid deployment', async t => {
     });
     assert.equal(snapshot.sources.blizzard.roster, 'available');
     assert.deepEqual(snapshot.players, []);
+});
+
+test('Actions recovers older reports from Pages only on a cache miss, then reuses the saved guild snapshot', async t => {
+    const directory = await fixture(t);
+    const output = join(directory, 'site/public/data');
+    const config = {
+        directory, args, clientFactory, environment: {
+            ...environment, GITHUB_ACTIONS: 'true',
+            WARCRAFT_LOGS_GUILD_ID: '99', WARCRAFT_LOGS_CLIENT_ID: 'fixture', WARCRAFT_LOGS_CLIENT_SECRET: 'fixture',
+        }
+    };
+    const closestWipe = { reportCode: 'old', name: 'Boss', fightId: 7, health: 1.5 };
+    const contents = JSON.stringify({ guild: 99, closestWipe, reports: [{
+        code: 'old', startTime: 123, pulls: 1, kills: 0, bosses: [],
+        consumables: { pulls: [{
+            bossId: 2, fightId: 7, name: 'Boss', kill: false, duration: 1234, startTime: 10,
+            players: { 'PvE/First Last': { uses: [], deaths: 2, interrupts: 5 }, 'PvE/Guest': { uses: [], deaths: 4 } }
+        }] },
+    }, { code: 'older', startTime: 10, pulls: 3, kills: 1, bosses: [] }] });
+    const raidRecapFile = 'indexes/' + createHash('sha256').update(contents).digest('hex') + '.json';
+    const base = 'https://flaccid-sails.github.io/data/';
+    const downloads = [], requested = [];
+    let damaged = true;
+    t.mock.method(globalThis, 'fetch', async (url, init) => {
+        if (url.startsWith(base)) {
+            assert.equal(init.headers, undefined);
+            downloads.push(url);
+            if (url === base + 'snapshot.json') return Response.json({
+                mode: 'live', guild: { id: 42, region: 'eu', ruleset: 'PvE' }, raidRecapFile,
+            });
+            return new Response(damaged ? '{}' : contents);
+        }
+        if (url.endsWith('oauth/token')) return Response.json({ access_token: 'fixture' });
+        const { query, variables } = JSON.parse(init.body);
+        if (query.includes('query RaidReports')) return Response.json({ data: { reportData: { reports: {
+            data: [1, 2, 3, 4, 5].map(n => ({ code: 'new' + n, visibility: 'public' })),
+        } } } });
+        requested.push(variables.code);
+        return Response.json({ data: { reportData: { report: { fights: [] } } } });
+    });
+    await assert.rejects(refreshForever(config), /Invalid published raid recap/);
+    await assert.rejects(readFile(join(output, 'snapshot.json')), { code: 'ENOENT' });
+    damaged = false;
+    downloads.length = 0;
+    const first = await refreshForever(config);
+    const recap = JSON.parse(await readFile(join(output, first.raidRecapFile)));
+    assert.deepEqual(recap.uploadOrder, ['old', 'older']);
+    assert.deepEqual([recap.reportCount, recap.pulls, recap.kills], [2, 4, 1]);
+    assert.deepEqual(recap.mostDeaths, [{ name: 'First Last', count: 2 }]);
+    assert.deepEqual(recap.details.interrupts, [{ name: 'First Last', count: 5 }]);
+    assert.deepEqual(recap.closestWipe, closestWipe);
+    assert.deepEqual(recap.firstDeaths, []);
+    assert.deepEqual(recap.details.lastDeaths, []);
+    const second = await refreshForever(config);
+    assert.equal(second.raidRecapFile, first.raidRecapFile);
+    assert.deepEqual(downloads, [base + 'snapshot.json', base + raidRecapFile]);
+    assert.deepEqual([...new Set(requested)], ['new1', 'new2', 'new3', 'new4', 'new5']);
 });
 
 test('a failed Warcraft Logs refresh retains reports without publishing awards from an old or different roster', async t => {

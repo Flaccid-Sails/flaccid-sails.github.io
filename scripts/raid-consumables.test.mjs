@@ -162,7 +162,7 @@ test('four reports take two batches, unchanged reports take none and only change
     await assert.rejects(collectConsumables([inputs[0]], [], async () => ({})), /invalid consumable/);
 });
 
-test('an unranked player gets per-report history, then loses stale history when the report rolls off', async t => {
+test('an unranked player gets per-report history, which clears if the report is removed from the recap', async t => {
     const directory = await mkdtemp(join(tmpdir(), 'raid-history-'));
     t.after(() => rm(directory, { recursive: true, force: true }));
     const first = await collectConsumables([input('a')], [], async () => ({ r0: page([cast(120, 27869)]) }));

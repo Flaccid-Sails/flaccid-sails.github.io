@@ -9,6 +9,73 @@ const increment = (totals, key, name, amount = 1) => {
 };
 const playerKey = actor => `${actor.server ?? ''}/${actor.name}`;
 
+// Keep the inputs to the awards. Per-report winners cannot be combined to
+// find the overall winner or filtered again when the guild roster changes.
+export function saveEncounters(pulls, region) {
+    const actors = {};
+    for (const pull of pulls) {
+        for (const { id, name, server } of pull.players) actors[id] = { name, server };
+    }
+    return {
+        region, actors,
+        pulls: pulls.map(({ players, deaths, utility, ...fight }) => ({
+            ...fight, players: players.map(actor => actor.id),
+            deaths: deaths.map(({ id, timestamp }) => [id, timestamp]),
+            utility: utility.map(({ type, source, target }) => [type, source.id, target?.id]),
+        })),
+    };
+}
+
+function replayEncounters({ actors, region, pulls }, findMember) {
+    const participants = {};
+    for (const [id, { name, server }] of Object.entries(actors)) {
+        const member = findMember(name, server, region);
+        participants[id] = member ? { name: member.name, server: member.realm, guildMember: true } : { name, server };
+    }
+    return pulls.map(({ players, deaths, utility, ...fight }) => ({
+        ...fight, players: players.map(id => participants[id]),
+        deaths: deaths.map(([id, timestamp]) => ({ ...participants[id], timestamp })),
+        utility: utility.map(([type, source, target]) => ({ type, source: participants[source], target: participants[target] })),
+    }));
+}
+
+// Before encounter data was saved, the consumable rows recorded attendance,
+// deaths and casts, but not death order or resurrection targets.
+function legacyEncounters(report, findMember, region, closestWipe) {
+    return (report.consumables?.pulls ?? []).map(pull => {
+        const players = [], deaths = [];
+        for (const [key, stats] of Object.entries(pull.players)) {
+            const [realm, name] = key.split('/');
+            const member = findMember(name, realm, region);
+            if (!member) continue;
+            const actor = { name: member.name, server: member.realm, guildMember: true, stats };
+            players.push(actor);
+            if (stats.deaths) deaths.push({ ...actor, count: stats.deaths });
+        }
+        return {
+            id: pull.fightId, encounterId: pull.bossId, name: pull.name, duration: pull.duration, kill: pull.kill,
+            bossPercentage: closestWipe?.reportCode === report.code && closestWipe.fightId === pull.fightId
+                ? closestWipe.health : undefined,
+            players, deaths,
+        };
+    });
+}
+
+export function summarizeSavedRaids(reports, findMember, region, closestWipe) {
+    const recap = summarizeRaidRecap(reports.map(report => ({
+        code: report.code, title: report.title, pulls: report.encounters
+            ? replayEncounters(report.encounters, findMember) : legacyEncounters(report, findMember, region, closestWipe),
+    })), actor => actor.guildMember);
+    // Older reports without consumable rows still have reliable totals.
+    for (const report of reports) {
+        if (report.encounters || report.consumables?.pulls?.length) continue;
+        recap.reportCount++;
+        recap.pulls += report.pulls;
+        recap.kills += report.kills;
+    }
+    return recap;
+}
+
 export function summarizeRaidRecap(reports, includePlayer = () => true) {
     const deaths = new Map(), firstDeaths = new Map(), lastDeaths = new Map(), wipes = new Map();
     const cleanKills = new Map(), openingKills = new Map(), pullsPerPlayer = new Map(), killsPerPlayer = new Map();
@@ -54,8 +121,9 @@ export function summarizeRaidRecap(reports, includePlayer = () => true) {
                 }
             }
 
-            const first = Math.min(...eligibleDeaths.map(death => death.timestamp));
-            const last = Math.max(...eligibleDeaths.map(death => death.timestamp));
+            const timestamps = eligibleDeaths.map(death => death.timestamp).filter(Number.isFinite);
+            const first = Math.min(...timestamps);
+            const last = Math.max(...timestamps);
             const counted = new Set(), fallen = new Set(), deathsThisPull = new Map();
             for (const death of eligibleDeaths) {
                 const player = playerKey(death);
@@ -63,9 +131,9 @@ export function summarizeRaidRecap(reports, includePlayer = () => true) {
                 if (counted.has(event)) continue;
                 counted.add(event);
                 fallen.add(player);
-                totalDeaths++;
-                increment(deaths, player, death.name);
-                increment(deathsThisPull, player, death.name);
+                totalDeaths += death.count ?? 1;
+                increment(deaths, player, death.name, death.count);
+                increment(deathsThisPull, player, death.name, death.count);
                 if (death.timestamp === first) increment(firstDeaths, player, death.name);
                 if (!pull.kill && death.timestamp === last) increment(lastDeaths, player, death.name);
             }
@@ -78,6 +146,11 @@ export function summarizeRaidRecap(reports, includePlayer = () => true) {
             for (const [player, actor] of pullPlayers) {
                 participants.set(player, actor);
                 increment(pullsPerPlayer, player, actor.name);
+                if (actor.stats) {
+                    for (const field of ['interrupts', 'dispels', 'resurrections']) {
+                        if (actor.stats[field]) increment(utility[field], player, actor.name, actor.stats[field]);
+                    }
+                }
                 if (timed) increment(timePerPlayer, player, actor.name, pull.duration);
                 if (!pull.kill) continue;
                 increment(killsPerPlayer, player, actor.name);

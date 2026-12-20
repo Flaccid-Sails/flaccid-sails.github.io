@@ -527,9 +527,10 @@ test('raid ingestion discovers Normal raids and skips other difficulties while c
         return responses.shift();
     }, [{ name: 'First', realm: 'PvE' }, { name: 'Second', realm: 'PvE' }]);
     assert.equal(responses.length, 0);
-    const { details, reports, ...highlights } = result;
+    const { details, reports, uploadOrder, ...highlights } = result;
+    assert.deepEqual(uploadOrder, ['a']);
     assert.deepEqual(reports[0].consumables.pulls.map(pull => pull.fightId), [1, 2, 3]);
-    assert.deepEqual(reports.map(({ consumables, ...report }) => report), [
+    assert.deepEqual(reports.map(({ consumables, encounters, ...report }) => report), [
         {
             code: 'a', title: 'New raid', startTime: 123000, endTime: 123350, zoneId: 0, zoneName: undefined,
             pulls: 3, kills: 1, bosses: [{

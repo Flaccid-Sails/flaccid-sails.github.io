@@ -19,6 +19,27 @@ import { readGearArchive, removeDepartedGearArchives } from './gear-archive.mjs'
 // Use only fixed local messages here. These errors are shown in Actions logs.
 class RefreshError extends Error { }
 
+const validIndex = /^indexes\/[a-f0-9]{64}\.json$/;
+
+// An expired Actions cache loses the reports beyond the five-upload query.
+// Recover just the recap referenced by the last successful deployment.
+async function publishedRaidRecap(configuration, guild) {
+    const base = 'https://flaccid-sails.github.io/data/';
+    async function download(file) {
+        const response = await fetch(base + file, { redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(15_000) });
+        if (!response.ok) throw new RefreshError('Could not restore the published raid history.');
+        return response.text();
+    }
+    const snapshot = JSON.parse(await download('snapshot.json'));
+    if (!sameGuild(snapshot, configuration) || !snapshot.raidRecapFile) return;
+    if (!validIndex.test(snapshot.raidRecapFile)) throw new RefreshError('Invalid published raid recap path.');
+    const contents = await download(snapshot.raidRecapFile);
+    const hash = createHash('sha256').update(contents).digest('hex');
+    if (snapshot.raidRecapFile !== `indexes/${hash}.json`) throw new RefreshError('Invalid published raid recap contents.');
+    const recap = JSON.parse(contents);
+    if (recap.guild === guild) return recap;
+}
+
 function versionCharacterImages(player, profile) {
     const version = profile?.gearChangedAt ?? (profile?.equipment && profile.fetchedAt);
     if (version == null) return player;
@@ -140,7 +161,6 @@ export async function refreshForever({ args = process.argv.slice(2), environment
     catch (error) { if (error.code !== 'ENOENT') throw new RefreshError('The current snapshot could not be read.'); }
     const profiles = {};
     if (sameGuild(previous, configuration)) {
-        const validIndex = /^indexes\/[a-f0-9]{64}\.json$/;
         if (!validIndex.test(previous.characterIndexFile)) throw new RefreshError('Invalid saved character index.');
         const index = JSON.parse(await readFile(resolve(output, previous.characterIndexFile), 'utf8'));
         for (const [key, file] of Object.entries(index)) {
@@ -176,16 +196,27 @@ export async function refreshForever({ args = process.argv.slice(2), environment
         throw new RefreshError('A fresh guild roster is required for deployment.');
     const rosterKeys = data.players.map(player => `${player.realm}/${player.name}`).sort();
     const rosterHash = createHash('sha256').update(JSON.stringify(rosterKeys)).digest('hex');
-    let cached;
-    if (sameGuild(previous, configuration) && /^indexes\/[a-f0-9]{64}\.json$/.test(previous.raidRecapFile)) {
-        cached = await readFile(resolve(output, previous.raidRecapFile), 'utf8').then(JSON.parse).catch(() => null);
-    }
     const guild = Number(env.WARCRAFT_LOGS_GUILD_ID);
+    let cached;
+    if (guild && sameGuild(previous, configuration) && previous.raidRecapFile) {
+        if (!validIndex.test(previous.raidRecapFile)) throw new RefreshError('Invalid saved raid recap path.');
+        try {
+            const recap = JSON.parse(await readFile(resolve(output, previous.raidRecapFile), 'utf8'));
+            if (recap.guild === guild) cached = recap;
+        } catch (error) {
+            if (error.code !== 'ENOENT' || env.GITHUB_ACTIONS !== 'true') throw error;
+        }
+    }
+    if (guild && !cached && env.GITHUB_ACTIONS === 'true') {
+        log('Restoring raid history from the published guild snapshot.');
+        cached = await publishedRaidRecap(configuration, guild);
+    }
     const profileCache = guild ? await openLookupCache(directory, 'warcraft-logs-forever') : undefined;
     const pending = await profileCache?.get('profiles');
     const progress = new Map(pending?.guild === guild && pending.snapshot === previous?.generatedAt ? pending.entries : []);
     try {
         data.raidRecap = await collectRaidRecap(env, globalThis.fetch, data.players, cached, log, progress);
+        if (!data.raidRecap && cached) throw new RefreshError('Warcraft Logs credentials are unavailable.');
         if (data.raidRecap) data.raidRecap.rosterHash = rosterHash;
     } catch (error) {
         if (error instanceof WarcraftLogsQuotaError) {
@@ -200,9 +231,9 @@ export async function refreshForever({ args = process.argv.slice(2), environment
             if (cached.rosterHash === rosterHash) data.raidRecap = cached;
             else {
                 // Older or differently scoped awards cannot be recomputed from winners alone.
-                const { guild, reports, reportCount, pulls, kills, nemesis, closestWipe } = cached;
+                const { guild, reports, uploadOrder, reportCount, pulls, kills, nemesis, closestWipe } = cached;
                 data.raidRecap = {
-                    guild, reports, reportCount, pulls, kills, nemesis, closestWipe,
+                    guild, reports, uploadOrder, reportCount, pulls, kills, nemesis, closestWipe,
                     mostDeaths: [], firstDeaths: []
                 };
             }

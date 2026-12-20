@@ -1,13 +1,14 @@
 import { guildMemberLookup } from './guild-raid-logs.mjs';
-import { summarizeRaidRecap } from './raid-recap.mjs';
+import { saveEncounters, summarizeSavedRaids } from './raid-recap.mjs';
 import { collectConsumables } from './raid-consumables.mjs';
 import { profilePercentiles } from './warcraft-logs-percentiles.mjs';
 import { isQuotaError, WarcraftLogsQuotaError } from './warcraft-logs-quota.mjs';
 
 const host = 'https://forever.warcraftlogs.com';
 const normalRaidDifficulty = 3;
+const recentLimit = 5;
 const reportList = `query RaidReports($guild: Int!) {
-    reportData { reports(guildID: $guild, limit: 5) {
+    reportData { reports(guildID: $guild, limit: ${recentLimit}) {
         data { code visibility startTime endTime zone { id name } }
     }}
 }`;
@@ -59,6 +60,19 @@ function rankedBosses(kills, damageRanks, healingRanks, onRank) {
 
 const encounterEvents = 'type = "death" or type = "interrupt" or type = "dispel" or type = "resurrect"';
 
+function olderReports(previous, recent, zoneIds) {
+    // A short page covers the entire guild list. On a full page, a missing
+    // report below the last overlap may simply have been displaced. Use the
+    // API order, since uploads can arrive out of raid-date order.
+    if (!previous?.reports?.length || recent.length < recentLimit) return [];
+    const listed = new Set(recent.map(report => report.code));
+    const saved = new Map(previous.reports.map(report => [report.code, report]));
+    const before = previous.uploadOrder ?? [...saved.keys()];
+    const lastOverlap = before.findLastIndex(code => listed.has(code));
+    return before.slice(lastOverlap + 1).map(code => saved.get(code))
+        .filter(report => report && (!zoneIds.size || zoneIds.has(report.zoneId)));
+}
+
 async function requestJson(fetch, url, init) {
     const response = await fetch(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(15_000) });
     if (response.status === 429) throw new WarcraftLogsQuotaError();
@@ -103,10 +117,13 @@ export async function collectRaidRecap(environment, fetch = globalThis.fetch, pl
     }
 
     const { reports } = await graphql(reportList, { guild });
-    const publicReports = new Map(reports.data.filter(({ visibility, zone }) =>
+    const recent = reports.data.slice(0, recentLimit);
+    const publicReports = new Map(recent.filter(({ visibility, zone }) =>
         visibility === 'public' && (!zoneIds.size || zoneIds.has(zone?.id))).map(report => [report.code, report]));
-    const findMember = guildMemberLookup(players, environment.BLIZZARD_REGION ?? 'eu');
-    const savedReports = previous?.guild === guild ? previous.reports : [];
+    const region = environment.BLIZZARD_REGION ?? 'eu';
+    const findMember = guildMemberLookup(players, region);
+    const saved = previous?.guild === guild ? previous : undefined;
+    const savedReports = (saved?.reports ?? []).filter(report => publicReports.has(report.code));
     const percentiles = profilePercentiles(savedReports, findMember, profileProgress);
     const collected = [];
     const consumableInputs = [];
@@ -119,7 +136,7 @@ export async function collectRaidRecap(environment, fetch = globalThis.fetch, pl
         const kills = fights.filter(fight => fight.kill);
         const actors = new Map(report.masterData.actors.map(actor => {
             const member = findMember(actor.name, actor.server, report.region?.compactName);
-            return [actor.id, { ...actor, name: member?.name ?? actor.name, guildMember: Boolean(member),
+            return [actor.id, { ...actor, name: member?.name ?? actor.name,
                 memberKey: member && `${member.realm}/${member.name}` }];
         }));
         const pulls = fights.map(fight => ({
@@ -172,14 +189,17 @@ export async function collectRaidRecap(environment, fetch = globalThis.fetch, pl
         }
         collected.push({
             code, title: report.title || zone?.name || 'Raid report', startTime,
-            endTime: endTime || startTime + end, zoneId: zone?.id ?? 0, zoneName: zone?.name, pulls, bosses, historicalBosses
+            endTime: endTime || startTime + end, zoneId: zone?.id ?? 0, zoneName: zone?.name, bosses, historicalBosses,
+            pulls: pulls.length, kills: kills.length, encounters: saveEncounters(pulls, report.region?.compactName),
         });
     }
     await percentiles.resolve(graphql, onProgress);
     const consumables = await collectConsumables(consumableInputs, savedReports, graphql);
-    const raidReports = collected.map(({ pulls, ...report }) => ({
-        ...report, pulls: pulls.length, kills: pulls.filter(pull => pull.kill).length,
-        ...(consumables.has(report.code) && { consumables: consumables.get(report.code) }),
-    })).sort((a, b) => b.startTime - a.startTime || a.code.localeCompare(b.code));
-    return { ...summarizeRaidRecap(collected, actor => actor.guildMember), guild, reports: raidReports };
+    for (const report of collected) {
+        if (consumables.has(report.code)) report.consumables = consumables.get(report.code);
+    }
+    const raidReports = [...collected, ...olderReports(saved, recent, zoneIds)];
+    const uploadOrder = raidReports.map(report => report.code);
+    raidReports.sort((a, b) => b.startTime - a.startTime || a.code.localeCompare(b.code));
+    return { ...summarizeSavedRaids(raidReports, findMember, region, saved?.closestWipe), guild, uploadOrder, reports: raidReports };
 }
