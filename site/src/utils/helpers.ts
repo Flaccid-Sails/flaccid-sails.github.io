@@ -5,6 +5,7 @@ import type { PlayerApiDTO } from "@src/models/PlayerApiDTO";
 import { readData } from "./data";
 import { EventEmitter } from "./event-emitter";
 import { gearScoreScale, itemLevelScoreShare } from "./gear-quality";
+import { compareRaidRanks, type RaidRank } from "./raid-rankings";
 
 const romanMap = [
     { value: 10, symbol: 'X' },
@@ -269,48 +270,6 @@ export function themeToBackgroundImage(theme: Theme): string {
     }
 }
 
-function getScore(obj: PlayerDTO): number {
-    const d = (typeof obj.dps === 'number' && obj.dps >= 0) ? obj.dps : -1;
-    const h = (typeof obj.healer === 'number' && obj.healer >= 0) ? obj.healer : -1;
-    const t = (typeof obj.tank === 'number' && obj.tank >= 0) ? obj.tank : -1;
-    return Math.max(d, h, t);
-}
-
-function getDifficulty(obj: PlayerDTO): number {
-    return (typeof obj.difficulty === 'number' && obj.difficulty >= 0 && getScore(obj) !== -1)
-        ? obj.difficulty
-        : 0;
-}
-
-function getKilledBosses(obj: PlayerDTO): number {
-    return (typeof obj.killedBosses === 'number' && obj.killedBosses >= 0 && getScore(obj) !== -1)
-        ? obj.killedBosses
-        : 0;
-}
-
-export function topRaidParses(players: PlayerDTO[], select: (player: PlayerDTO) => number): PlayerDTO[] {
-    const mostBosses = Math.max(0, ...players.map(player => player.killedBosses ?? 0));
-    if (!mostBosses) return [];
-    return players.filter(player => player.killedBosses === mostBosses && select(player) > 0)
-        .sort((a, b) => select(b) - select(a))
-        .slice(0, 5);
-}
-
-function sortLog(a: PlayerDTO, b: PlayerDTO): number {
-    const diffDA = getDifficulty(a);
-    const diffDB = getDifficulty(b);
-    if (diffDB !== diffDA) {
-        return diffDB - diffDA;
-    }
-
-    const diffKBA = getKilledBosses(a);
-    const diffKBB = getKilledBosses(b);
-    if (diffKBB !== diffKBA) {
-        return diffKBB - diffKBA;
-    }
-    return getScore(b) - getScore(a);
-}
-
 export function getGearScore(player: PlayerDTO, equipped = false): number | undefined {
     const adjusted = equipped ? player.rankedEquippedGearScore : player.rankedGearScore;
     const legacy = equipped ? player.equippedGearScore : player.gearScore ?? player.equippedGearScore;
@@ -321,9 +280,15 @@ function sortGearScore(a: PlayerDTO, b: PlayerDTO): number {
     return (getGearScore(b) ?? -1) - (getGearScore(a) ?? -1) || b.level - a.level;
 }
 
-export const sortComparers: Record<string, (a: PlayerDTO, b: PlayerDTO, order: 'ASC' | 'DESC') => number> = {
-    'LOG': (a, b, order) => {
-        const result = sortLog(a, b) || sortGearScore(a, b);
+type RosterComparer = (a: PlayerDTO, b: PlayerDTO, order: 'ASC' | 'DESC', ranks: ReadonlyMap<PlayerDTO, RaidRank>) => number;
+
+export const sortComparers: Record<string, RosterComparer> = {
+    'LOG': (a, b, order, ranks) => {
+        const left = ranks.get(a);
+        const right = ranks.get(b);
+        const difficulty = left && right && left.qualified === right.qualified
+            ? (b.difficulty ?? 0) - (a.difficulty ?? 0) : 0;
+        const result = difficulty || compareRaidRanks(left, right) || sortGearScore(a, b);
         return order === 'ASC' ? -result : result;
     },
     'GEARSCORE': (a, b, order) => {

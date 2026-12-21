@@ -1,0 +1,5 @@
+#!/bin/sh
+# Optional local Git hook. A failed refresh must not fail the merge.
+if [ -f scripts/sync-production.mjs ]; then
+    node scripts/sync-production.mjs --auto || echo 'Could not refresh the local guild data.' >&2
+fi

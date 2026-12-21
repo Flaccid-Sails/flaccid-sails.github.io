@@ -26,16 +26,14 @@ export function Charts({ players, maxLevel, theme }: Props): ReactNode {
                                 maxLevel={maxLevel} />
                             <HighestLog players={players}
                                 label='Top DPS parses'
-                                selector={a => a.dps!}
+                                overall='dps'
                                 max={100}
-                                valueLabel='DPS parse'
-                                overall />
+                                valueLabel='DPS parse' />
                             <HighestLog players={players}
                                 label='Top healing parses'
-                                selector={a => a.healer!}
+                                overall='healer'
                                 max={100}
-                                valueLabel='Healing parse'
-                                overall />
+                                valueLabel='Healing parse' />
                         </>}
                     </div>
                 </ScrollView>

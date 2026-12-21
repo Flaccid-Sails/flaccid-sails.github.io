@@ -4,6 +4,7 @@ import { meetsRosterLevel } from './collection-policy.mjs';
 import { rankedGearScores } from './ranked-gear-score.mjs';
 import { recordEquipment } from './gear-history.mjs';
 import { readGearArchive } from './gear-archive.mjs';
+import { automaticSyncEnabled, syncLocalData } from './sync-production.mjs';
 
 const directory = 'site/public/data/';
 const snapshotPath = directory + 'snapshot.json';
@@ -40,6 +41,9 @@ async function prepareRoster(snapshot) {
     }
 }
 
+const useProduction = process.argv.includes('--sync') && automaticSyncEnabled();
+if (useProduction) await syncLocalData();
+
 let snapshot;
 try {
     snapshot = JSON.parse(await readFile(snapshotPath, 'utf8'));
@@ -50,6 +54,8 @@ try {
 if (snapshot) {
     if (snapshot.schemaVersion !== 2 || !['demo', 'live'].includes(snapshot.mode))
         throw new Error('Unsupported guild snapshot.');
-    await prepareRoster(snapshot);
-    console.log(`Using the existing ${snapshot.mode} snapshot; no API requests made.`);
+    // Pages uses the daily BiS cache. Recomputing its scores from the local
+    // catalogue would change the published ranking, even when offline.
+    if (!useProduction) await prepareRoster(snapshot);
+    console.log(`Using the saved ${snapshot.mode} snapshot.`);
 }

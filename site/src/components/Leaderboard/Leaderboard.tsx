@@ -6,6 +6,7 @@ import { Theme } from '@src/models/Theme';
 import { ZoneDTO } from '@src/models/ZoneDTO';
 import { loadDashboard, loadReportIndex } from '@src/utils/data';
 import { sortComparers, themeToBackgroundImage } from '@src/utils/helpers';
+import { raidRanks } from '@src/utils/raid-rankings';
 import { Images } from '@src/utils/images';
 import { FormEvent, ReactNode, lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Virtuoso } from 'react-virtuoso';
@@ -89,17 +90,18 @@ export function Leaderboard({
         }
     ], []);
 
+    const ranks = useMemo(() => raidRanks(globalPlayers ?? []), [globalPlayers]);
     const sortedPlayers = useMemo(() => {
         const players = globalPlayers?.slice();
         if (sortedCriteria && players) {
             players.sort((a, b) => {
-                const primary = sortComparers[sortedCriteria](a, b, sortDirection);
+                const primary = sortComparers[sortedCriteria](a, b, sortDirection, ranks);
                 if (primary) return primary;
                 return a.name.localeCompare(b.name);
             });
         }
         return players;
-    }, [globalPlayers, sortedCriteria, sortDirection]);
+    }, [globalPlayers, sortedCriteria, sortDirection, ranks]);
 
     const players = useMemo(() => {
         if (!searchQuery || !sortedPlayers) {

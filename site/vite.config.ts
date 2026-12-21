@@ -1,6 +1,7 @@
+import { execFile } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
-import { defineConfig, type UserConfig } from 'vite';
+import { defineConfig, type Plugin, type UserConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath, URL } from 'node:url';
 import type { EquipmentDTO } from './src/models/EquipmentDTO.ts';
@@ -12,6 +13,25 @@ const consumableBase = artworkBase || (existsSync(new URL('./public/icons/consum
     ? base : 'https://flaccid-sails.github.io/site-assets/v1/');
 
 type ObservedTooltip = Pick<EquipmentDTO, 'name' | 'stats' | 'spells'>;
+
+// Actions pushes the catalogue before Pages goes live. Follow the app's normal
+// snapshot refreshes so a running preview also catches the later deployment.
+const syncOnRefresh: Plugin = {
+    name: 'sync-published-guild',
+    configureServer(server) {
+        let lastCheck = Date.now();
+        server.middlewares.use(`${server.config.base}data/snapshot.json`, (_request, _response, next) => {
+            if (Date.now() - lastCheck < 60_000) return next();
+            lastCheck = Date.now();
+            execFile(process.execPath, ['scripts/sync-production.mjs', '--auto'],
+                { cwd: new URL('../', import.meta.url) }, (error, output, warning) => {
+                    if (error || warning) server.config.logger.warn(error?.message ?? warning.trim());
+                    else if (output) server.config.logger.info(output.trim());
+                    next();
+                });
+        });
+    },
+};
 
 async function readObservedTooltips() {
     const snapshotText = await readFile(new URL('snapshot.json', snapshotDirectory), 'utf8').catch(error => {
@@ -52,6 +72,6 @@ export default defineConfig(async (): Promise<UserConfig> => ({
                 return new URL(filename, artworkBase).href;
         },
     },
-    plugins: [react()],
+    plugins: [react(), syncOnRefresh],
     resolve: { alias: { '@src': fileURLToPath(new URL('./src', import.meta.url)) } },
 }));
