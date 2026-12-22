@@ -220,6 +220,9 @@
     }
 
     .character-equipment-enchant-mark {
+        --equipment-overlay-size: clamp(11px, calc(var(--history-row-height) * .24), 17px);
+        --enchant-overlap: calc(var(--equipment-overlay-size) * .24);
+        opacity: 1;
         left: max(1px, calc(var(--tray-pixel) * var(--tray-window-left) - var(--enchant-overlap)));
         bottom: calc(var(--tray-pixel) * 8 - var(--enchant-overlap));
     }

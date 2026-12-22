@@ -289,3 +289,74 @@
     font-size: 12px;
     text-underline-offset: 2px;
 }
+
+.gear-sets {
+    position: absolute;
+    z-index: 4;
+    top: 16px;
+    left: 12px;
+    width: calc(50% - 44px);
+
+    summary {
+        position: static;
+        max-width: none;
+        width: 100%;
+        list-style: none;
+    }
+
+    summary::-webkit-details-marker {
+        display: none;
+    }
+
+    &[open] summary .gear-guide-icon {
+        filter: brightness(1.25) drop-shadow(0 0 3px #be8f47);
+    }
+
+    .gear-picker-options {
+        right: auto;
+        width: 202px;
+        max-height: none;
+    }
+
+    button {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 34px;
+        cursor: var(--wow-cursor), pointer;
+    }
+
+    button img {
+        width: 24px;
+        height: 24px;
+        border: 1px solid #827057;
+    }
+
+    small {
+        margin: 4px;
+        padding-top: 6px;
+        border-top: 1px solid #6b5736;
+        color: #e2c89a;
+        font-size: 12px;
+        line-height: 1.35;
+    }
+}
+
+.gear-set-label::after {
+    content: '';
+    display: inline-block;
+    margin-left: 4px;
+    width: 10px;
+    height: 6px;
+    background: url('./art/gear-flyout-arrow.webp') center / 100% 100% no-repeat;
+    transform: rotate(180deg);
+}
+
+.gear-set-preview p {
+    margin: 6px 10px;
+    color: #e2c89a;
+    font-size: 13px;
+    line-height: 1.35;
+    text-align: center;
+    text-shadow: 1px 1px 2px #000;
+}

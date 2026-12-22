@@ -35,7 +35,7 @@ export function bisTierLabel(tier: string) {
 export function bisGuidesFor(characterClass: string) {
     const prefix = slug(characterClass) + '-';
     return Object.entries(guides).filter(([id]) => id.startsWith(prefix)).map(([id, guide]) => ({
-        id, name: id.slice(prefix.length).replaceAll('-', ' ').replace(/\b\w/g, char => char.toUpperCase()),
+        id, name: id.slice(prefix.length).replaceAll('-', ' ').replace(/\b\w/g, char => char.toUpperCase()).replace(/\bDps\b/, 'DPS'),
         source: bisSource + guide.slug + '/',
     }));
 }
@@ -86,7 +86,7 @@ export function itemGuideRanks(characterClass: string, itemId: number) {
     });
 }
 
-export function isTwoHanded(item?: Pick<EquipmentDTO, 'inventoryType'>) {
+export function isTwoHanded(item?: { inventoryType?: string }) {
     return /two[ _-]?hand|^2hweapon$/i.test(item?.inventoryType ?? '');
 }
 

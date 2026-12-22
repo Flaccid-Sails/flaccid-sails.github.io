@@ -1,4 +1,5 @@
-import { useId, useRef, useState } from 'react';
+import { useState } from 'react';
+import { GearPicker } from './GearPicker';
 import { EquipmentDTO } from '@src/models/EquipmentDTO';
 import { PlayerDTO } from '@src/models/PlayerDTO';
 import { TalentBuild } from '@src/models/Talents';
@@ -15,50 +16,11 @@ const qualities = ['poor', 'common', 'uncommon', 'rare', 'epic', 'legendary'];
 const tierChoices = bisTiers.map(value => ({ value, label: bisTierLabel(value) }));
 const wowheadItem = (id: number) => `https://www.wowhead.com/forever/item=${id}`;
 
-interface PickerChoice { value: string; label: string }
-
-function GearPicker({ label, value, choices, onChange }: {
-    label: string; value: string; choices: PickerChoice[]; onChange(value: string): void;
-}) {
-    const ref = useRef<HTMLDetailsElement>(null);
-    const summary = useRef<HTMLElement>(null);
-    const id = useId();
-    const current = choices.find(choice => choice.value === value)?.label;
-    function close() {
-        summary.current?.focus();
-        if (ref.current) ref.current.open = false;
-    }
-
-    return <details ref={ref} className='gear-picker' onBlur={event => {
-        if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
-    }} onKeyDown={event => {
-        if (event.key === 'Escape' && ref.current?.open) {
-            event.preventDefault();
-            event.stopPropagation();
-            close();
-        }
-        if (event.key === 'ArrowDown' && event.target === summary.current && ref.current) {
-            event.preventDefault();
-            ref.current.open = true;
-            ref.current.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();
-        }
-    }}>
-        <summary ref={summary} aria-label={`${label}: ${current}`} aria-controls={id} title={label}>
-            <span>{current}</span><i aria-hidden='true' />
-        </summary>
-        <div id={id} className='gear-picker-options' role='group' aria-label={label}>
-            {choices.map(choice => <button type='button' key={choice.value} aria-pressed={choice.value === value} onClick={() => {
-                onChange(choice.value);
-                close();
-            }}>{choice.label}</button>)}
-        </div>
-    </details>;
-}
-
 interface Props {
     player: PlayerDTO;
     equipment: EquipmentDTO[];
     talentBuilds?: TalentBuild[];
+    previewSpec?: string;
     selection: { slot: string; fromEquipment?: boolean };
     onSlotChange(slot: string): void;
 }
@@ -96,8 +58,8 @@ function GearOption({ item, equipped, empty, slot, label, context }: {
     </li>;
 }
 
-export function CharacterGearGuide({ player, equipment, talentBuilds, selection, onSlotChange }: Props) {
-    const [spec, setSpec] = useState('');
+export function CharacterGearGuide({ player, equipment, talentBuilds, previewSpec, selection, onSlotChange }: Props) {
+    const [spec, setSpec] = useState(previewSpec ?? '');
     const [tier, setTier] = useState(bisTiers[0]);
     const guides = bisGuidesFor(player.class);
     const active = activeBisSpec(player, talentBuilds);
@@ -120,7 +82,8 @@ export function CharacterGearGuide({ player, equipment, talentBuilds, selection,
     const currentItem = clickedItem ?? row?.equipped;
     const currentRank = options.find(item => item.id === currentItem?.id)?.rank;
     const availableSlots = rows.has(slot) ? [...rows.keys()] : [slot, ...rows.keys()];
-    const tooltipContext = { player, equipment, talentBuilds };
+    const tooltipContext = { player, equipment, talentBuilds, previewSpec };
+    const currentLabel = previewSpec ? 'Set preview' : 'Equipped';
 
     return <section className='character-stat-section gear-guide' aria-labelledby='gear-guide-title'>
         <h2 id='gear-guide-title'>Gear Guide</h2>
@@ -136,7 +99,7 @@ export function CharacterGearGuide({ player, equipment, talentBuilds, selection,
                 target='_blank' rel='noreferrer'>
                 <span className='gear-guide-icon'><img src={imageUrl(currentItem.media) || characterAsset(`empty-slots/ui-paperdoll-slot-${empty}.webp`)} alt='' /></span>
                 <span>
-                    <small className='gear-guide-current-label'>{currentRank ? `Equipped (rank ${currentRank})` : 'Equipped'}</small>
+                    <small className='gear-guide-current-label'>{currentLabel}{currentRank && ` (rank ${currentRank})`}</small>
                     <strong className={`gear-guide-${currentItem.quality.toLowerCase()}`}>{currentItem.name}</strong>
                 </span>
             </a>

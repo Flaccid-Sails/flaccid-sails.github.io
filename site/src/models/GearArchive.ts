@@ -5,6 +5,9 @@ type ArchivedItem = Pick<EquipmentDTO, 'id' | 'slot' | 'itemLevel'> & Partial<Eq
 export interface GearArchive {
     items: ArchivedItem[];
     outfits: { spec: string | null; items: number[] }[];
+    lastSeen?: number[];
+    paired?: number[];
+    seenSpecs?: string[];
     display?: Record<number, { name: string; media?: string }>;
 }
 

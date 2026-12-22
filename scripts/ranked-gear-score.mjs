@@ -20,7 +20,7 @@ export function recordObservedGear(player, profile, maxLevel = 60) {
     const archive = profile.gearArchive;
     const legacy = archive ? [] : Object.entries(profile.rankedGearSets ?? {})
         .map(([spec, equipment]) => [spec === 'unknown' ? null : spec, equipment]);
-    return archiveOutfits(archive, [...legacy, [outfitSpec(player, profile, maxLevel) ?? null, profile.equipment]], (gear, spec) => ({
+    return archiveOutfits(player.class, archive, [...legacy, [outfitSpec(player, profile, maxLevel) ?? null, profile.equipment]], (gear, spec) => ({
         score: scoreOutfit(gear, player.class, spec) ?? 0,
         level: recordEquipment(undefined, gear)?.maximum ?? 0,
     }));

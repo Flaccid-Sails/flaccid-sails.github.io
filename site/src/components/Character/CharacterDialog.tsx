@@ -12,6 +12,7 @@ import { classPortrait, WindowFrame } from '../Frame/WindowFrame';
 import { useDialogFade } from '../Frame/useDialogFade';
 import { ScrollView } from '../ScrollView/ScrollView';
 import { CharacterItem } from './CharacterItem';
+import { GearSetPicker } from './GearSetPicker';
 import { CharacterStatistics } from './CharacterStatistics';
 import { CharacterModel } from './CharacterModel';
 import { CloseButton } from '../Button/CloseButton';
@@ -31,6 +32,7 @@ interface CharacterDetails {
     gearArchive?: GearArchive;
     gearArchiveFile?: string;
     gearArchiveHash?: string;
+    gearTalentSpec?: string | null;
 }
 interface Props { players?: PlayerDTO[] }
 
@@ -41,6 +43,7 @@ export function CharacterDialog({ players }: Props) {
     const [historyTools, setHistoryTools] = useState<typeof import('./retained-equipment')>();
     const [failed, setFailed] = useState(false);
     const [guideSelection, setGuideSelection] = useState<{ slot: string; fromEquipment?: boolean }>();
+    const [previewSpec, setPreviewSpec] = useState('');
     const [openHistory, setOpenHistory] = useState<string>();
     const windowRef = useRef<HTMLDivElement>(null);
     const gearToggleRef = useRef<HTMLButtonElement>(null);
@@ -61,6 +64,7 @@ export function CharacterDialog({ players }: Props) {
             EventEmitter.emit('CLOSE_POPUPS');
             cancelClose();
             setGuideSelection(undefined);
+            setPreviewSpec('');
             setOpenHistory(undefined);
             setSelected({ ...character });
         });
@@ -69,7 +73,7 @@ export function CharacterDialog({ players }: Props) {
     useLayoutEffect(() => {
         EventEmitter.emit('CLOSE_POPUPS');
         if (sidebarViewportRef.current) sidebarViewportRef.current.scrollTop = 0;
-    }, [guideSelection]);
+    }, [guideSelection, previewSpec]);
 
     const realm = player?.realm;
     const name = player?.name;
@@ -119,13 +123,20 @@ export function CharacterDialog({ players }: Props) {
 
     const characterClass = player?.class;
     const history = useMemo(() => characterClass && details && historyTools
-        ? historyTools.retainedEquipment(details.equipment, characterClass, details.gearArchive, details.bestGear, details.gearScoreHistory)
+        ? historyTools.retainedEquipment(details.equipment, characterClass, details.gearArchive, details.bestGear, details.gearScoreHistory, details.gearTalentSpec)
         : undefined, [details, characterClass, historyTools]);
+
+    const sets = history?.sets ?? [];
+    const preview = sets.find(set => set.id === previewSpec);
+    const equipment = preview?.equipment ?? details?.equipment;
+    const alternatives = useMemo(() => historyTools && history && details
+        ? historyTools.gearAlternatives(details.equipment, history.saved, preview?.equipment, player?.rankedEquippedSpec)
+        : undefined, [historyTools, history, details, preview, player?.rankedEquippedSpec]);
 
     if (!player) return null;
     const classSlug = player.class.toLowerCase().replaceAll(' ', '-');
     const portrait = classPortrait(player.class);
-    const tooltipContext = details && { player, equipment: details.equipment, talentBuilds: details.talentBuilds };
+    const tooltipContext = equipment && { player, equipment, talentBuilds: details?.talentBuilds, previewSpec: preview?.id };
     const showGuide = (slot: string) => {
         setOpenHistory(undefined);
         setGuideSelection({ slot, fromEquipment: true });
@@ -134,9 +145,9 @@ export function CharacterDialog({ players }: Props) {
         toggle?.focus({ preventScroll: true });
     };
     const renderSlot = (slot: EquipmentSlot, side: 'LEFT' | 'RIGHT' | 'UP') => {
-        const item = details?.equipment.find(item => item.slot === slot.key || slot.aliases?.includes(item.slot));
+        const item = equipment?.find(item => item.slot === slot.key || slot.aliases?.includes(item.slot));
         return <CharacterItem key={slot.key} item={item} slot={slot} side={side} tooltipContext={tooltipContext} onOpenGuide={showGuide}
-            alternatives={historyTools && history?.get(historyTools.historySlot(slot.key))} historyOpen={openHistory === slot.key}
+            alternatives={historyTools && alternatives?.get(historyTools.historySlot(slot.key))} historyOpen={openHistory === slot.key}
             onHistoryChange={open => setOpenHistory(current => open ? slot.key : current === slot.key ? undefined : current)} />;
     };
 
@@ -149,7 +160,7 @@ export function CharacterDialog({ players }: Props) {
             <div className='character-viewport' tabIndex={0} aria-label='Equipment and character statistics'
                 onScrollCapture={() => EventEmitter.emit('CLOSE_POPUPS')}>
                 <div className='character-layout' aria-busy={!details && !failed}>
-                    <section className='character-paperdoll' aria-label='Equipped items'>
+                    <section className='character-paperdoll' aria-label={preview ? preview.name + ' gear preview' : 'Equipped items'}>
                         {details && !isClosing && <CharacterModel key={`${player.realm}/${player.name}`} player={player} equipment={details.equipment} />}
                         <div className='character-equipment-column character-equipment-left'>
                             {leftEquipmentSlots.map(slot => renderSlot(slot, 'RIGHT'))}
@@ -163,6 +174,10 @@ export function CharacterDialog({ players }: Props) {
                     </section>
                     <section className='character-sidebar' aria-label={guideSelection ? 'Gear recommendations' : 'Character statistics'}>
                         <header className='character-sidebar-header'>
+                            {sets.length > 0 && <GearSetPicker sets={sets} preview={preview} onChange={id => {
+                                setOpenHistory(undefined);
+                                setPreviewSpec(id);
+                            }} />}
                             <PlayerPortrait className='character-stat-portrait' player={player} fallback={player.image || portrait}>
                                 <img className='character-stat-portrait-frame' src={characterAsset('character-details/ui-character-info-stattab-selected-c60-2x.webp')} alt='' />
                             </PlayerPortrait>
@@ -179,12 +194,12 @@ export function CharacterDialog({ players }: Props) {
                             style={{ backgroundImage: `url(${characterAsset(`backgrounds/ui-character-info-${classSlug}-bg-c60-2x.webp`)})` }}>
                             <ScrollView ref={sidebarViewportRef} className='character-stat-scroll character-scroll-art' proportionalThumb
                                 viewportLabel={guideSelection ? 'Gear guide options' : undefined}>
-                                {details && guideSelection && <Suspense fallback={<p className='character-status' role='status'>Loading gear guide…</p>}>
-                                    <CharacterGearGuide key={`${player.realm}/${player.name}`} player={player}
-                                        equipment={details.equipment} talentBuilds={details.talentBuilds} selection={guideSelection}
+                                {equipment && guideSelection && <Suspense fallback={<p className='character-status' role='status'>Loading gear guide…</p>}>
+                                    <CharacterGearGuide key={`${player.realm}/${player.name}/${previewSpec}`} player={player}
+                                        equipment={equipment} talentBuilds={details?.talentBuilds} previewSpec={preview?.id} selection={guideSelection}
                                         onSlotChange={slot => setGuideSelection({ slot })} />
                                 </Suspense>}
-                                {details && !guideSelection && <CharacterStatistics player={player} statistics={details.statistics} />}
+                                {details && !guideSelection && <CharacterStatistics player={player} statistics={details.statistics} preview={preview} />}
                                 {!details && <p className='character-status' role='status'>{failed ? 'Character details are unavailable.' : 'Loading character details…'}</p>}
                             </ScrollView>
                             <div className='character-stats-border' aria-hidden='true' />

@@ -1,5 +1,6 @@
 import { EquipmentDTO } from '@src/models/EquipmentDTO';
 import { EventEmitter } from '@src/utils/event-emitter';
+import { gearKey } from '@src/utils/gear-history';
 import { Images, imageUrl } from '@src/utils/images';
 import { CSSProperties, lazy, Suspense, useEffect, useId, useRef, useState } from 'react';
 import { HoverElement } from '../Popups/HoverElement';
@@ -128,6 +129,7 @@ export function CharacterItem({ item, slot, side, tooltipContext, alternatives, 
                 {showHistory && <ul className='gear-history-items'>
                     {historyItems.map(({ item: saved, outfit, spec }) => {
                         const current = saved === item;
+                        const status = tooltipContext.previewSpec ? 'in set preview' : 'currently equipped';
                         const displayItem = !current && saved.itemLevel <= 0 && guideLevels[saved.id]
                             ? { ...saved, itemLevel: guideLevels[saved.id] } : saved;
                         const tooltipSide = side === 'UP' ? 'UP' : side === 'LEFT' ? 'RIGHT' : 'LEFT';
@@ -135,10 +137,10 @@ export function CharacterItem({ item, slot, side, tooltipContext, alternatives, 
                             ? <CharacterItemTooltip {...tooltipContext} item={saved} label={slot.label} />
                             : <CharacterItemTooltip item={saved} label={slot.label} historical
                                 player={{ ...tooltipContext.player, rankedEquippedSpec: spec }} equipment={outfit} />;
-                        return <li key={saved.id}>
+                        return <li key={gearKey(saved) + saved.slot}>
                             <HoverElement side={tooltipSide} focusWithin content={content}>
                                 <button type='button' className='character-equipment-frame' style={qualityStyle(saved)}
-                                    aria-label={current ? `${saved.name}, currently equipped` : saved.name}
+                                    aria-label={current ? `${saved.name}, ${status}` : saved.name}
                                     aria-description={equipmentDescription(displayItem)}
                                     onClick={event => EventEmitter.emit('HOVER_ELEMENT', event.currentTarget.getBoundingClientRect(),
                                         tooltipSide, content, true, false)}>

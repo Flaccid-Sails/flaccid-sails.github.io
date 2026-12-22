@@ -1,5 +1,8 @@
 import { readFile, readdir, rm } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { observedGearSpecs } from '../site/src/utils/gear-types.ts';
+import { guideItemDisplay } from '../site/src/utils/bis.ts';
+import { gearKey, recordPairs } from '../site/src/utils/gear-history.ts';
 
 const archiveFilePattern = /^gear-history\/[1-9]\d*\.json$/;
 const outfitLimit = 5;
@@ -75,28 +78,52 @@ function selectOutfits(outfits, items, evaluate) {
     ...alternatives.sort((a, b) => b.strongest - a.strongest || b.combined - a.combined || b.index - a.index),
     ];
     const keep = new Set([...new Set(priority.map(outfit => outfit.index))].slice(0, outfitLimit));
-    const refs = new Map();
-    const keptItems = [];
-    const keptOutfits = outfits.filter((_, index) => keep.has(index)).map(outfit => ({
-        spec: outfit.spec,
-        items: outfit.items.map(index => {
-            if (!refs.has(index)) {
-                refs.set(index, keptItems.length);
-                keptItems.push(items[index]);
-            }
-            return refs.get(index);
-        }),
-    }));
-    return { items: keptItems, outfits: keptOutfits };
+    return outfits.filter((_, index) => keep.has(index));
 }
 
-export function archiveOutfits(previous, observations, evaluate) {
+// Keep the latest version of each observed item even when its outfit loses
+// a place in the rankings. Both lists share the same compact item table.
+function compactArchive(items, outfits, seen, paired, display) {
+    const refs = new Map();
+    const retained = [];
+    function retain(index) {
+        if (!refs.has(index)) {
+            refs.set(index, retained.length);
+            retained.push(items[index]);
+        }
+        return refs.get(index);
+    }
+    const kept = outfits.map(({ spec, items }) => ({ spec, items: items.map(retain) }));
+    const lastSeen = [...seen.values()].map(retain);
+    const names = Object.fromEntries([...new Set(retained.map(item => item.id))]
+        .filter(id => display[id]).map(id => [id, display[id]]));
+    return {
+        items: retained, outfits: kept,
+        ...(lastSeen.length && { lastSeen }),
+        ...(paired.size && { paired: [...paired] }),
+        ...(Object.keys(names).length && { display: names }),
+    };
+}
+
+export function archiveOutfits(characterClass, previous, observations, evaluate) {
     const items = [...(previous?.items ?? [])];
     const outfits = [...(previous?.outfits ?? [])];
     const display = { ...previous?.display };
     const itemIndex = new Map(items.map((item, index) => [JSON.stringify(item), index]));
     const outfitKeys = new Set(outfits.map(outfit => JSON.stringify(outfit)));
     const previousCount = outfits.length;
+    const paired = new Set(previous?.paired);
+    for (const outfit of outfits) recordPairs(paired, outfit.items.map(ref => items[ref]));
+    for (const [, equipment] of observations) recordPairs(paired, equipment ?? []);
+    const seen = new Map();
+    function observe(refs) {
+        for (const ref of refs) {
+            const item = items[ref];
+            if (display[item.id] || guideItemDisplay(item.id)) seen.set(gearKey(item, paired), ref);
+        }
+    }
+    // Older archives store their retained outfits in observation order.
+    observe(previous?.lastSeen ?? outfits.flatMap(outfit => outfit.items));
     for (const [spec, equipment] of observations) {
         const pieces = equipment?.filter(item => !appearanceOnlySlots.has(item.slot));
         if (!pieces?.length) continue;
@@ -111,17 +138,17 @@ export function archiveOutfits(previous, observations, evaluate) {
             }
             return itemIndex.get(key);
         });
+        observe(refs);
         const outfit = { spec, items: refs };
         const key = JSON.stringify(outfit);
         if (outfitKeys.has(key)) continue;
         outfitKeys.add(key);
         outfits.push(outfit);
     }
-    const archive = outfits.length === previousCount ? previous : selectOutfits(outfits, items, evaluate);
-    if (!archive) return undefined;
-    const retained = Object.fromEntries([...new Set(archive.items.map(item => item.id))]
-        .filter(id => display[id]).map(id => [id, display[id]]));
-    if (!Object.keys(retained).length || JSON.stringify(retained) === JSON.stringify(previous?.display) && archive === previous)
-        return archive;
-    return { ...archive, display: retained };
+    if (!outfits.length) return undefined;
+    const kept = outfits.length === previousCount ? outfits : selectOutfits(outfits, items, evaluate);
+    const archive = compactArchive(items, kept, seen, paired, display);
+    // A real off-spec outfit can be weaker than all five score leaders.
+    archive.seenSpecs = observedGearSpecs(characterClass, previous, observations);
+    return JSON.stringify(archive) === JSON.stringify(previous) ? previous : archive;
 }

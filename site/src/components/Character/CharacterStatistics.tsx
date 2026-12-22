@@ -22,7 +22,9 @@ function StatSection({ title, rows }: { title: string; rows: StatRow[] }) {
     </section>;
 }
 
-export function CharacterStatistics({ player, statistics: s }: { player: PlayerDTO; statistics: StatisticsDTO }) {
+export function CharacterStatistics({ player, statistics: s, preview }: {
+    player: PlayerDTO; statistics: StatisticsDTO; preview?: { name: string; itemLevel?: number; score?: number };
+}) {
     const castsSpells = !['Warrior', 'Rogue', 'Hunter'].includes(player.class);
     const usesRangedWeapon = ['Warrior', 'Rogue', 'Hunter'].includes(player.class);
     const equipped = getGearScore(player, true);
@@ -31,7 +33,13 @@ export function CharacterStatistics({ player, statistics: s }: { player: PlayerD
     const knownBestLevel = available(player.itemLevel) ?? available(player.estimatedEquippedItemLevel);
     const bestLevel = knownBestLevel === undefined ? equippedLevel : Math.max(knownBestLevel, equippedLevel ?? knownBestLevel);
     return <div>
-        <StatSection title='General' rows={[
+        {preview && <div className='gear-set-preview' role='status'>
+            <StatSection title={preview.name + ' preview'} rows={[
+                ['Item Level', preview.itemLevel], ['GearScore', preview.score],
+            ]} />
+            <p>The character image and stats below show equipped gear.</p>
+        </div>}
+        <StatSection title={preview ? 'Equipped gear' : 'General'} rows={[
             ['Health', formatWithCommas(s.health)],
             [s.powerType ?? 'Power', s.powerType ? formatWithCommas(s.power) : undefined],
             ['Movement Speed', s.movementSpeed === undefined ? undefined : `${s.movementSpeed}%`],

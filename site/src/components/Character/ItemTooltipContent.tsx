@@ -14,6 +14,7 @@ export interface TooltipContext {
     equipment: EquipmentDTO[];
     talentBuilds?: TalentBuild[];
     guideSpec?: string;
+    previewSpec?: string;
 }
 
 export interface ItemTooltipProps extends TooltipContext {
@@ -35,14 +36,14 @@ function ItemSetBonuses({ item, equipment }: Pick<ItemTooltipProps, 'item' | 'eq
     </ul>;
 }
 
-export function ItemTooltipContent({ item, label, player, equipment, talentBuilds, guideSpec, historical }: ItemTooltipProps) {
+export function ItemTooltipContent({ item, label, player, equipment, talentBuilds, guideSpec, previewSpec, historical }: ItemTooltipProps) {
     const data = itemTooltipData(item.id);
     const transmog = transmogName(item.transmog);
     const { base, effects } = tooltipStats(guideSpec ? withObservedTooltip(item) : item);
     const matching = itemGuideRanks(player.class, item.id);
     const icons: Record<string, string> = specIcons;
     const projected = guideSpec ? projectedEquip(withGuideMetadata(item), equipment) : undefined;
-    const spec = guideSpec ?? (player.rankedEquippedSpec === undefined
+    const spec = guideSpec ?? previewSpec ?? (player.rankedEquippedSpec === undefined
         ? activeBisSpec(player, talentBuilds) : player.rankedEquippedSpec ?? undefined);
     const contribution = gearRating(projected?.equipment ?? equipment, player.class, spec)?.byItem.get(projected?.item ?? item);
     const binding = item.binding ?? (guideSpec ? data?.binding
@@ -75,6 +76,7 @@ export function ItemTooltipContent({ item, label, player, equipment, talentBuild
             {requirements.map(requirement => <p key={requirement}>{requirement}</p>)}
             {itemLevel !== undefined && itemLevel > 0 && <p className='item-level'>Item Level {itemLevel}</p>}
             {contribution !== undefined && <p className='item-tooltip-score' title={guideSpec ? 'Estimated for this guide specialization'
+                : previewSpec ? 'Contribution to the set preview'
                 : historical ? 'Contribution in the saved outfit' : 'Contribution to the equipped score'}>
                 GearScore: {contribution.toFixed(1)}
             </p>}
