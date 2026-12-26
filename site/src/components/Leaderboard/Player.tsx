@@ -1,8 +1,9 @@
-import { BossIcon } from './BossIcon';
+import { PlayerLogTooltip } from './PlayerLogTooltip';
 import { PlayerDTO } from '@src/models/PlayerDTO';
 import { ZoneDTO } from '@src/models/ZoneDTO';
 import { calculateTimeDifference, colorParse, getGearScore, sortComparers, toRoman, transformParse } from '@src/utils/helpers';
 import { Images } from '@src/utils/images';
+import { raidRankForRole, type RaidRank } from '@src/utils/raid-rankings';
 import { ReactNode } from 'react';
 import { EventEmitter } from '@src/utils/event-emitter';
 import { HoverElement } from '../Popups/HoverElement';
@@ -10,22 +11,26 @@ import { PlayerPortrait } from '../Portrait/PlayerPortrait';
 
 interface Props {
     player: PlayerDTO;
+    rank?: RaidRank;
     maxLevel?: number;
     sortedCriteria?: keyof typeof sortComparers;
     zones?: ZoneDTO[];
     logsAvailable?: boolean;
 }
 
-export function Player({ player, maxLevel, sortedCriteria, zones, logsAvailable = true }: Props): ReactNode {
+const roles = [['dps', 'DPS'], ['healer', 'Heal'], ['tank', 'Tank DPS']] as const;
+
+export function Player({ player, rank, maxLevel, sortedCriteria, zones, logsAvailable = true }: Props): ReactNode {
     const gearScore = getGearScore(player);
     const lastLogin = calculateTimeDifference(player.lastLogin, true);
     const classSlug = player.class.toLowerCase().replaceAll(' ', '-');
     const rankTitle = player.rank === 0 ? 'Guild master' : player.rank > 0 && player.rank <= 2 ? 'Captain' : player.class;
-    const scores = [
-        { type: 'DPS' as const, label: 'DPS', value: player.dps },
-        { type: 'HEAL' as const, label: 'Heal', value: player.healer },
-        { type: 'TANK' as const, label: 'Tank DPS', value: player.tank },
-    ].filter(score => logsAvailable && player.level === maxLevel && score.value !== undefined && score.value >= 0);
+    const scores = !logsAvailable || player.level !== maxLevel ? [] : roles.flatMap(([role, label]) => {
+        const average = player[role];
+        if (average === undefined || !Number.isFinite(average) || average < 0) return [];
+        const roleRank = rank && (rank.role === role ? rank : raidRankForRole(player, role, rank.maximum));
+        return [{ role, label, rank: roleRank, value: roleRank?.qualified ? roleRank.score : average }];
+    });
     const showLastLogin = player.lastLogin > 0 && lastLogin !== 'Today' && (sortedCriteria === 'LOGGED IN' || !scores.length);
     const showProgress = player.level === maxLevel && player.difficulty !== undefined && player.difficulty !== -1 && scores.length > 0;
     const canViewEquipment = player.equipmentAvailable ?? player.level === maxLevel;
@@ -41,26 +46,6 @@ export function Player({ player, maxLevel, sortedCriteria, zones, logsAvailable 
         if (!canViewTalents) return;
         EventEmitter.emit('OPEN_SPECIALIZATIONS_DIALOG', player);
     };
-
-    const tooltip = (type: 'DPS' | 'HEAL' | 'TANK'): ReactNode => (
-        <div className='player-log-tooltip'>
-            <div className='player-log-list'>
-                {zones?.flatMap(zone => zone.bosses).map(boss => {
-                    const playerBoss = player.bosses?.find(log => log.bossId === boss.id);
-                    const log = type === 'DPS' ? playerBoss?.dps : type === 'HEAL' ? playerBoss?.healer : playerBoss?.tank;
-                    return playerBoss && log !== undefined && (
-                        <div key={boss.id} className='player-log-row'>
-                            <BossIcon className='player-log-icon' bossId={boss.id} />
-                            <p className='player-log-name'>{boss.name}</p>
-                            <p className={`${colorParse(log)} player-log-score`}>
-                                {log >= 0 ? log.toFixed(0) : '-'}
-                            </p>
-                        </div>
-                    );
-                })}
-            </div>
-        </div>
-    );
 
     return (
         <article className='player-card'>
@@ -100,11 +85,12 @@ export function Player({ player, maxLevel, sortedCriteria, zones, logsAvailable 
                     <span className='player-stat-label'>GearScore</span>
                     <span className='player-stat-value'>{gearScore}</span>
                 </div>}
-                {scores.map(score => <div key={score.type} className='player-stat'>
+                {scores.map(score => <div key={score.role} className='player-stat'>
                     <span className='player-stat-label'>{score.label}</span>
-                    <HoverElement className={`player-stat-value player-score ${colorParse(score.value!)}`}
-                        side='LEFT' content={() => tooltip(score.type)}>
-                        {transformParse(score.value!)}
+                    <HoverElement className={`player-stat-value player-score ${colorParse(score.value)}`}
+                        side='LEFT' content={() => <PlayerLogTooltip player={player} zones={zones} {...score} />}>
+                        {transformParse(score.value)}
+                        {!score.rank?.qualified && <small className='player-log-unranked'> (unranked)</small>}
                     </HoverElement>
                 </div>)}
                 {showProgress && <div className='player-stat'>

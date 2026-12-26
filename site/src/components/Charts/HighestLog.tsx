@@ -1,5 +1,5 @@
 import { PlayerDTO } from '@src/models/PlayerDTO';
-import { pointsPerMissingBoss, topRaidParses } from '@src/utils/raid-rankings';
+import { topRaidParses } from '@src/utils/raid-rankings';
 import { useMemo } from 'react';
 import { ChartBar } from './ChartBar';
 
@@ -15,9 +15,9 @@ type Props = {
 
 export function HighestLog({ players, label, max = 100, valueLabel, overall, selector }: Props) {
     const highestLogs = useMemo(() => {
-        if (overall) return topRaidParses(players, overall).map(({ player, bosses, maximum, minimum, average, score }) => ({
-            player, value: average,
-            title: `${bosses}/${maximum} bosses in this role (${minimum} required). Ranking score ${score.toFixed(1)} after a ${pointsPerMissingBoss}-point penalty per missing boss.`,
+        if (overall) return topRaidParses(players, overall).map(({ player, bosses, maximum, minimum, average, penalty, score }) => ({
+            player, value: score,
+            title: `${bosses}/${maximum} bosses in this role (${minimum} required). Average ${average.toFixed(1)}. ${penalty ? `Penalty −${penalty}. ` : ''}Ranking score ${score.toFixed(1)}.`,
         }));
         const maxDifficulty = Math.max(0, ...players.map(player => player.difficulty ?? 0));
         let eligible = players.filter(player => selector(player) > 0);

@@ -1,10 +1,58 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { runnerImport } from 'vite';
 import { raidRanks, topRaidParses } from '../site/src/utils/raid-rankings.ts';
 
 const { module: { sortComparers } } = await runnerImport(fileURLToPath(new URL('../site/src/utils/helpers.ts', import.meta.url)));
+const site = fileURLToPath(new URL('../site/src', import.meta.url));
+const config = { resolve: { alias: { '@src': site } } };
+const { module: { Player } } = await runnerImport(`${site}/components/Leaderboard/Player.tsx`, config);
+const { module: { PlayerLogTooltip } } = await runnerImport(`${site}/components/Leaderboard/PlayerLogTooltip.tsx`, config);
+
+function playerCard(player, ranks) {
+    return renderToStaticMarkup(createElement(Player, { player, maxLevel: 60, rank: ranks.get(player) }));
+}
+
+test('cards display the score used for sorting without a penalty suffix', () => {
+    const full = { name: 'Full', class: 'Warrior', level: 60, killedBosses: 18, dps: 67.8 };
+    const partial = { name: 'Partial', class: 'Mage', level: 60, killedBosses: 11, dps: 71.2 };
+    const ranks = raidRanks([partial, full]);
+    assertOrder('LOG', [full, partial]);
+    assert.match(playerCard(full, ranks), /blue-parse">67\.8<\/div>/);
+    assert.match(playerCard(partial, ranks), /blue-parse">64\.2<\/div>/);
+    assert.equal(partial.dps, 71.2);
+});
+
+test('cards count bosses per role, colour the adjusted score and identify unranked roles', () => {
+    const player = { name: 'Mixed', class: 'Druid', level: 60, killedBosses: 4, tank: 50, healer: 97,
+        bosses: [{ tank: 50 }, { tank: 50 }, { tank: 50 }, { healer: 97 }] };
+    const card = playerCard(player, raidRanks([player]));
+    assert.match(card, /green-parse">49\.0<\/div>/);
+    const text = card.replace(/<[^>]+>/g, '');
+    assert.match(text, /Tank DPS49\.0/);
+    assert.match(text, /Heal97\.0 \(unranked\)/);
+});
+
+test('log tooltip lists shared encounters once, keeps zero parses and explains the role penalty', () => {
+    const player = { killedBosses: 3, dps: 40, bosses: [
+        { bossId: 1, dps: 80 }, { bossId: 2, dps: 0 }, { bossId: 3, healer: 60 },
+    ] };
+    const bosses = [{ id: 1, name: 'Summit Guardian' }, { id: 2, name: 'Chillhowl' }, { id: 3, name: 'Onyxia' }];
+    const zones = [{ name: 'Dungeons', bosses }, { name: 'Summit', bosses: [bosses[0]] }];
+    const rank = raidRanks([player]).get(player);
+    const tooltip = renderToStaticMarkup(createElement(PlayerLogTooltip, {
+        player, zones, role: 'dps', label: 'DPS', rank, value: rank.score,
+    }));
+    assert.equal(tooltip.match(/Summit Guardian/g)?.length, 1);
+    assert.match(tooltip, /Chillhowl/);
+    assert.doesNotMatch(tooltip, /Onyxia/);
+    assert.match(tooltip, /Average 40\.0/);
+    assert.match(tooltip, /−1/);
+    assert.match(tooltip, /39\.0/);
+});
 
 test('half of guild progress qualifies, rounded up and recalculated as progress resets', () => {
     const players = [

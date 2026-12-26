@@ -1,36 +1,105 @@
 .player-log-tooltip {
-    max-height: calc(100vh - 100px);
-    overflow-y: auto;
-    border: 2px solid #262626;
-    border-radius: 4px;
-    padding: 8px;
-    background: var(--character-preview-color);
-    box-shadow: 0 4px 8px #0007;
+    --gray-parse-color: #aaa;
+    --blue-parse-color: #409cff;
+    --purple-parse-color: 193, 109, 255;
+    width: min(292px, 100vw - 12px);
+    color: #fff;
+    font: 13px/1.2 Verdana, Geneva, sans-serif;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 1px 1px 1px #000;
+    box-shadow: 0 3px 10px #000b;
+
+    :where(*) {
+        font-family: inherit;
+    }
+}
+
+.player-log-heading,
+.player-log-detail {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.player-log-heading {
+    color: #ffd100;
+    font-size: 16px;
+}
+
+.player-log-heading small,
+.player-log-detail {
+    color: #e2d4b8;
+    font-size: 12px;
+}
+
+.player-log-detail {
+    margin-top: 4px;
 }
 
 .player-log-list {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
+    display: grid;
+    grid-auto-rows: minmax(0, 1fr);
+    max-height: calc(100dvh - 90px);
+    margin-top: 6px;
+    padding-top: 4px;
+    border-top: 1px solid #bca56870;
 }
 
 .player-log-row {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 7px;
+    min-width: 0;
+    min-height: 0;
+    padding-block: 1px;
 }
 
 .player-log-icon {
-    width: 24px;
-    height: 24px;
+    height: 19px;
+    max-height: 100%;
+    aspect-ratio: 1;
+    border: 1px solid #78633c;
+    border-radius: 3px;
 }
 
 .player-log-name {
     flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
-.player-log-score {
-    font-weight: 700;
+@media (height < 490px) and (width >= 600px) {
+    .player-log-tooltip:has(.player-log-row:nth-child(11)) {
+        width: 574px;
+
+        .player-log-list {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            column-gap: 22px;
+        }
+    }
+}
+
+@media (height < 470px) and (width < 600px) {
+    .player-log-row {
+        padding-block: 0;
+        font-size: clamp(11px, 3.2dvh, 13px);
+        line-height: 1;
+    }
+}
+
+.player-log-penalty {
+    color: #ff9982;
+}
+
+.player-log-unranked {
+    color: #baa98b;
+}
+
+.player-score small {
+    font-size: .78em;
+    cursor: inherit;
 }
 
 .player-roster-pair {

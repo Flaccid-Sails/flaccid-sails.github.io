@@ -190,7 +190,7 @@ export function Leaderboard({
                                     const pair = players.slice(index * 2, index * 2 + 2);
                                     return <div className='player-roster-pair'>
                                         {pair.map(player => <Player key={`${player.realm}/${player.name}`}
-                                            player={player} maxLevel={maxLevel}
+                                            player={player} rank={ranks.get(player)} maxLevel={maxLevel}
                                             sortedCriteria={sortedCriteria} zones={zones} logsAvailable={logsAvailable} />)}
                                     </div>;
                                 }}
