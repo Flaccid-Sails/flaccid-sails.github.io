@@ -90,7 +90,6 @@ export function Player({ player, rank, maxLevel, sortedCriteria, zones, logsAvai
                     <HoverElement className={`player-stat-value player-score ${colorParse(score.value)}`}
                         side='LEFT' content={() => <PlayerLogTooltip player={player} zones={zones} {...score} />}>
                         {transformParse(score.value)}
-                        {!score.rank?.qualified && <small className='player-log-unranked'> (unranked)</small>}
                     </HoverElement>
                 </div>)}
                 {showProgress && <div className='player-stat'>

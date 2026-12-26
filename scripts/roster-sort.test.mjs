@@ -26,14 +26,22 @@ test('cards display the score used for sorting without a penalty suffix', () => 
     assert.equal(partial.dps, 71.2);
 });
 
-test('cards count bosses per role, colour the adjusted score and identify unranked roles', () => {
+test('cards colour the adjusted role score and show unranked status only in the tooltip', () => {
     const player = { name: 'Mixed', class: 'Druid', level: 60, killedBosses: 4, tank: 50, healer: 97,
-        bosses: [{ tank: 50 }, { tank: 50 }, { tank: 50 }, { healer: 97 }] };
+        bosses: [{ bossId: 1, tank: 50 }, { bossId: 2, tank: 50 }, { bossId: 3, tank: 50 }, { bossId: 4, healer: 97 }] };
     const card = playerCard(player, raidRanks([player]));
     assert.match(card, /green-parse">49\.0<\/div>/);
     const text = card.replace(/<[^>]+>/g, '');
     assert.match(text, /Tank DPS49\.0/);
-    assert.match(text, /Heal97\.0 \(unranked\)/);
+    assert.match(text, /Heal97\.0/);
+    assert.doesNotMatch(text, /unranked/i);
+
+    const rank = raidRanks([player], 'healer').get(player);
+    const tooltip = renderToStaticMarkup(createElement(PlayerLogTooltip, {
+        player, role: 'healer', label: 'Heal', rank, value: player.healer,
+    }));
+    assert.match(tooltip, /Unranked/);
+    assert.match(tooltip, /2 bosses required/);
 });
 
 test('log tooltip lists shared encounters once, keeps zero parses and explains the role penalty', () => {

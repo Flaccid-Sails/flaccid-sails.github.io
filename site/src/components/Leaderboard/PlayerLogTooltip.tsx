@@ -27,8 +27,9 @@ export function PlayerLogTooltip({ player, zones, role, label, rank, value }: Pr
             {rank && <small>{rank.bosses}/{rank.maximum} bosses</small>}
             <strong className={colorParse(value)}>{transformParse(value)}</strong>
         </div>
-        {rank && !rank.qualified && <div className='player-log-detail'>
-            <span>Unranked</span><span>{rank.minimum} bosses required</span>
+        {!rank?.qualified && <div className='player-log-detail'>
+            <span>Unranked</span>
+            {rank && <span>{rank.minimum} bosses required</span>}
         </div>}
         {rank?.qualified && rank.penalty > 0 && <div className='player-log-detail'>
             <span>Average {transformParse(rank.average)}</span>
