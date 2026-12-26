@@ -2,7 +2,7 @@ import type { PlayerDTO } from '@src/models/PlayerDTO';
 
 const roles = ['dps', 'healer', 'tank'] as const;
 type Role = typeof roles[number];
-export const pointsPerMissingBoss = 0.5;
+export const pointsPerMissingBoss = 1;
 
 export interface RaidRank {
     player: PlayerDTO;

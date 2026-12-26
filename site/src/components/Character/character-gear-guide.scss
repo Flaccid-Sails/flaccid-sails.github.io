@@ -3,9 +3,10 @@
     top: 16px;
     right: 12px;
     display: grid;
+    justify-content: center;
     justify-items: center;
     gap: 2px;
-    max-width: 70px;
+    width: 70px;
     padding: 2px 4px;
     border: 0;
     color: #e2c89a;
@@ -295,12 +296,9 @@
     z-index: 4;
     top: 16px;
     left: 12px;
-    width: calc(50% - 44px);
 
     summary {
         position: static;
-        max-width: none;
-        width: 100%;
         list-style: none;
     }
 
@@ -340,6 +338,13 @@
         font-size: 12px;
         line-height: 1.35;
     }
+}
+
+.gear-set-label {
+    // Let long spec names extend toward the portrait, clear of the left frame.
+    max-width: 84px;
+    text-align: left;
+    white-space: nowrap;
 }
 
 .gear-set-label::after {

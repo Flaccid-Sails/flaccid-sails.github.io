@@ -27,11 +27,11 @@ test('a role with no qualifying parses has no winner', () => {
     assert.deepEqual(topRaidParses([], 'dps'), []);
 });
 
-test('overall charts and roster use full precision, favour more bosses on ties and preserve raw averages', () => {
+test('overall charts and roster deduct one point per missing boss, preserve raw averages and favour more bosses on ties', () => {
     const players = [
-        { killedBosses: 11, dps: 83.51 },
+        { killedBosses: 11, dps: 87.01 },
         { killedBosses: 18, dps: 80 },
-        { killedBosses: 11, dps: 83.5, rankedGearScore: 999 },
+        { killedBosses: 11, dps: 87, rankedGearScore: 999 },
         { killedBosses: 9, dps: 84.4 },
         { killedBosses: 17, dps: 76 },
         { killedBosses: 18, dps: 30 },
@@ -41,9 +41,9 @@ test('overall charts and roster use full precision, favour more bosses on ties a
     ];
     const top = topRaidParses(players.toReversed(), 'dps');
     assert.deepEqual(top.map(r => r.player), players.slice(0, 5));
-    assert.deepEqual(top.map(r => r.score), [80.01, 80, 80, 79.9, 75.5]);
-    assert.equal(top[0].average, 83.51);
-    assert.equal(players[0].dps, 83.51);
+    assert.deepEqual(top.map(r => r.score), [80.01, 80, 80, 75.4, 75]);
+    assert.equal(top[0].average, 87.01);
+    assert.equal(players[0].dps, 87.01);
     assertOrder('LOG', players);
 });
 
@@ -53,7 +53,7 @@ test('a high off-role parse cannot borrow progress, and a zero percentile still 
             ? { dps: bossId ? 81 : 0 } : bossId === 9 ? { healer: 100 } : { tank: 30 }) })) };
     const full = { killedBosses: 18, dps: 68 };
     const players = [full, mixed];
-    assert.equal(topRaidParses(players, 'dps')[1].score, 67.5);
+    assert.equal(topRaidParses(players, 'dps')[1].score, 63);
     assert.deepEqual(topRaidParses(players, 'healer'), []);
     assertOrder('LOG', players);
 });

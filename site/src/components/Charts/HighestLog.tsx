@@ -17,7 +17,7 @@ export function HighestLog({ players, label, max = 100, valueLabel, overall, sel
     const highestLogs = useMemo(() => {
         if (overall) return topRaidParses(players, overall).map(({ player, bosses, maximum, minimum, average, score }) => ({
             player, value: average,
-            title: `${bosses}/${maximum} bosses in this role (${minimum} required). Ranking score ${score.toFixed(1)} after deducting ${pointsPerMissingBoss} points per missing boss.`,
+            title: `${bosses}/${maximum} bosses in this role (${minimum} required). Ranking score ${score.toFixed(1)} after a ${pointsPerMissingBoss}-point penalty per missing boss.`,
         }));
         const maxDifficulty = Math.max(0, ...players.map(player => player.difficulty ?? 0));
         let eligible = players.filter(player => selector(player) > 0);
