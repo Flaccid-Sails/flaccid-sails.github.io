@@ -4,6 +4,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { collectConsumables } from './raid-consumables.mjs';
+import { consumableInfo } from '../site/src/components/LogProgress/consumables.ts';
 import { raidHistory, raidStats, raidStandings, coverage, elixirStats, buffsUrl } from '../site/src/utils/raid-history.ts';
 import { publishForever } from './refresh-forever.mjs';
 import { collectRaidRecap } from './warcraft-logs-recap.mjs';
@@ -30,6 +31,17 @@ const cast = (timestamp, abilityGameID, sourceID = 1) => ({ type: 'cast', source
 const info = (timestamp, auras) => ({ type: 'combatantinfo', sourceID: 1, timestamp, auras });
 const page = (data, nextPageTimestamp = null) => ({ events: { data, nextPageTimestamp } });
 const report = (code, consumables, startTime = 5000) => ({ code, consumables, title: 'Raid ' + code, startTime });
+
+test('raid consumables link to Forever items or search by name for ambiguous and unknown effects', () => {
+    const wowhead = 'https://www.wowhead.com/forever/';
+    assert.deepEqual(consumableInfo('Elixir of Greater Strength'), {
+        href: wowhead + 'item=9206', icon: 'consumables/inv_potion_59',
+    });
+    assert.equal(consumableInfo('Major Frenzy Potion').href, wowhead + 'item=250943');
+    assert.equal(consumableInfo('First Aid').href, wowhead + 'item=14530');
+    assert.equal(consumableInfo('Well Fed').href, wowhead + 'search?q=Well%20Fed');
+    assert.equal(consumableInfo('Potion A & B').href, wowhead + 'search?q=Potion%20A%20%26%20B');
+});
 
 test('consumable snapshots, in-combat uses and utility remain separate for wipes and kills', async () => {
     const calls = [];

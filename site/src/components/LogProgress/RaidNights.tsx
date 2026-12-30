@@ -4,10 +4,18 @@ import { buffsUrl, coverage, elixirStats, isElixir, pullUrl, raidDate, raidStats
 import { itemIcon } from '@src/utils/images';
 import { BossIcon } from '../Leaderboard/BossIcon';
 import { ReportLinkIcon } from '../Leaderboard/ReportLinkIcon';
-import { consumableIcon } from './consumable-icon';
+import { consumableInfo } from './consumables';
 import './raid-nights.scss';
 
 const clock = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' });
+
+function ConsumableLink({ name }: { name: string }) {
+    const { icon, href } = consumableInfo(name);
+    return <a href={href} target='_blank' rel='noreferrer'>
+        <img src={itemIcon(icon)} alt='' loading='lazy' />
+        <span>{name}</span>
+    </a>;
+}
 
 function ItemList({ items, known }: { items: string[]; known?: number }) {
     const counts = new Map<string, number>();
@@ -17,8 +25,7 @@ function ItemList({ items, known }: { items: string[]; known?: number }) {
     if (!sorted.length) return <p className='raid-item-empty'>{known === 0 ? 'Buffs unknown' : 'None recorded'}</p>;
     return <ul className='raid-item-list'>
         {sorted.map(([name, count]) => <li key={name}>
-            <img src={consumableIcon(name)} alt='' loading='lazy' />
-            <span>{name}</span>
+            <ConsumableLink name={name} />
             <strong>{known === undefined ? `×${count}` : `${count}/${known}`}</strong>
         </li>)}
     </ul>;
@@ -40,8 +47,7 @@ function ItemBreakdown({ night, pull }: { night: RaidNight; pull?: RaidPull }) {
             </header>
             {elixirs.length ? <ul className='raid-item-list'>
                 {elixirs.map(({ name, active, uptime }) => <li key={name}>
-                    <img src={consumableIcon(name)} alt='' loading='lazy' />
-                    <span>{name}</span>
+                    <ConsumableLink name={name} />
                     <strong>{pull ? `${(uptime / 1000).toFixed(1)}s` : `${active}/${pulls.length}`}</strong>
                     <strong>{(uptime / duration * 100).toFixed(2)}%</strong>
                 </li>)}

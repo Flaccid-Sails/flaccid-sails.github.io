@@ -100,7 +100,7 @@
 
     li {
         display: grid;
-        grid-template-columns: 29px minmax(0, 1fr) auto;
+        grid-template-columns: minmax(0, 1fr) auto;
         gap: 7px;
         align-items: center;
         padding: 3px 4px;
@@ -114,7 +114,16 @@
         background: #aa854410;
     }
 
+    a {
+        justify-self: start;
+        gap: inherit;
+        color: inherit;
+        font-size: inherit;
+        text-decoration: none;
+    }
+
     img {
+        flex-shrink: 0;
         width: 29px;
         height: 29px;
         object-fit: cover;
@@ -264,13 +273,9 @@
         vertical-align: middle;
     }
 
-    .wow-chart-heading {
+    .wow-chart-heading, .raid-item-list li {
         display: grid;
         grid-template-columns: minmax(0, 1fr) repeat(2, var(--count-width));
-    }
-
-    .raid-item-list li {
-        grid-template-columns: 29px minmax(0, 1fr) repeat(2, var(--count-width));
     }
 
     .wow-chart-heading span, strong {
@@ -286,7 +291,6 @@
         }
 
         .raid-item-list li {
-            grid-template-columns: 23px minmax(0, 1fr) repeat(2, var(--count-width));
             font-size: 13px;
         }
 
