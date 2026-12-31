@@ -2,6 +2,11 @@ import type { PlayerLogEntry, LogRole } from '../models/PlayerLogEntry';
 import type { ReportDTO } from '../models/ReportDTO';
 import type { ZoneDTO } from '../models/ZoneDTO';
 
+export function bossIconUrl(bossId: number) {
+    const iconId = bossId === 251084 ? 1084 : bossId;
+    return `https://assets.rpglogs.com/img/warcraft/bosses/${iconId}-icon.jpg`;
+}
+
 export function reportRankingsUrl(code: string, version: 'forever' | 'classic' = 'forever', metric?: 'dps' | 'hps') {
     const url = `https://${version}.warcraftlogs.com/reports/${encodeURIComponent(code)}?view=rankings&boss=-2`;
     return metric ? `${url}&playermetric=${metric}` : url;

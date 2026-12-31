@@ -1,11 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { collectPlayerLogHistory, reportRankingsUrl, searchLogHistory, selectLogSeries, summarizeLogSeries } from '../site/src/utils/log-progress.ts';
+import { bossIconUrl, collectPlayerLogHistory, reportRankingsUrl, searchLogHistory, selectLogSeries, summarizeLogSeries } from '../site/src/utils/log-progress.ts';
 
 const parse = (log, name = 'Sailor', realm = 'Preview') => ({ name, realm, log });
 const boss = (id = 1, difficulty = 3, roles = {}) => ({ id, difficulty, dps: [], tanks: [], healers: [], ...roles });
 const report = (code, endTime, bosses, zoneId = 1) => ({ code, endTime, bosses, zoneId, title: code });
 const selection = { zoneId: 1, bossId: 1, difficulty: 3, role: 'dps' };
+
+test('Forever Onyxia uses her original icon while other bosses use their encounter IDs', () => {
+    assert.equal(bossIconUrl(251084), 'https://assets.rpglogs.com/img/warcraft/bosses/1084-icon.jpg');
+    assert.equal(bossIconUrl(3491), 'https://assets.rpglogs.com/img/warcraft/bosses/3491-icon.jpg');
+});
 
 test('full reports open the rankings view and keep the report code in the path', () => {
     assert.equal(reportRankingsUrl('abc#1'), 'https://forever.warcraftlogs.com/reports/abc%231?view=rankings&boss=-2');
